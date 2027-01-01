@@ -7741,6 +7741,39 @@ def _activity_days(client, _lab, _mp):
         mp.undo()
 
 
+def _at_scale(client, _lab, _mp):
+    """C450: the Devices list and Coverage drawn grouped, as past `device_list.GROUP_OVER`
+    rows (board devices-at-scale): the bound held at 0 so the walk's few devices group (and
+    Coverage's one not-in-intent row is a part of its own, closed), the
+    coverage-fleet reader run once into a folder of its own, then each page and its table
+    drawn with its folds. The patch and the store are undone after."""
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import device_list, reader_job
+    from modules.readers import coverage_fleet as CF
+
+    mp = pytest.MonkeyPatch()
+    folder = tempfile.mkdtemp(prefix="nmas-v2-context-at-scale-")
+    try:
+        mp.setattr(device_list, "GROUP_OVER", 0)
+        mp.setattr(reader_job, "store_path",
+                   lambda name: os.path.join(folder, f"{name}.json"))
+        doc = reader_job.run_once(CF.READER, announce=None)
+        assert doc["last_attempt"]["ok"], doc["last_attempt"]
+        for url, fold in (("/v2/devices", 'class="dev-group"'),
+                          ("/v2/devices/table", 'class="dev-group"'),
+                          ("/v2/monitoring/coverage", 'class="dev-group cov-group"'),
+                          ("/v2/monitoring/coverage/table", 'class="dev-group cov-group"')):
+            got = client.get(url, headers={"Accept": "text/html"})
+            assert got.status_code == 200 and fold in got.get_data(as_text=True), url
+    finally:
+        mp.undo()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
                    _read_account_probe_on_device,
                    _home_first_run, _activity_days, _run_picked_and_search,
@@ -7752,7 +7785,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
                    _persist_read, _unlinked, _rekey, _reapply, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill, _planned_restart,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
-                   _history_remote_held, _coverage_held,
+                   _history_remote_held, _coverage_held, _at_scale,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
                    _recently_cleared, _heartbeat_measured,

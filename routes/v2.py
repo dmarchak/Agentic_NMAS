@@ -130,6 +130,30 @@ def devices_sentence(d) -> dict:
     return device_list.sentence(d or {})
 
 
+@bp.app_template_filter("devices_groups")
+def devices_groups(d) -> list:
+    """The Devices list's groups past `device_list.GROUP_OVER` rows (C450), else []."""
+    from modules import device_list
+
+    return device_list.groups(d or {})
+
+
+@bp.app_template_filter("coverage_groups")
+def coverage_groups(c) -> list:
+    """Coverage's grid groups past `device_list.GROUP_OVER` devices (C450), else []."""
+    from modules import monitoring_coverage
+
+    return monitoring_coverage.groups(c or {})
+
+
+@bp.app_template_filter("coverage_decline_groups")
+def coverage_decline_groups(c) -> list:
+    """The not-in-intent and declined table's parts past the bound (C450), else []."""
+    from modules import monitoring_coverage
+
+    return monitoring_coverage.decline_groups(c or {})
+
+
 @bp.app_template_filter("attention_sentence")
 def attention_sentence(a) -> dict:
     """Needs attention's one sentence (`attention.sentence`), from the rows the list draws."""

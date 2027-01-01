@@ -556,7 +556,7 @@ EMPTY_IN_FIXTURE = {
     "v2/_breakglass_record.html r.errors": "the emergency access backup's errors: the walk's store holds no export to judge",
     "v2/_capture.html c.diff": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_capture.html c.failing": _FAILING,
-    "v2/_coverage.html c.declined": "Coverage's declined cells: no device declines a section on the walk's lab",
+    "v2/_coverage.html declined": "Coverage's declined cells: no device declines a section on the walk's lab (the table's macro takes them as `declined`, C450)",
     "v2/_coverage.html c.profile.sections": "Coverage's profile line: the lab's network has no committed monitoring profile",
     "v2/_credential_profiles.html op.r.skipped": _OP + " (Rotate due devices now's result)",
     "v2/_credential_profiles.html p.chosen": _OP + " (Rotate due devices now's preview)",

@@ -980,6 +980,78 @@ def sentence(d: dict) -> dict:
     return {"lead": lead[:1].upper() + lead[1:], "rest": rest}
 
 
+#: Past this many rows the list is drawn grouped (C450, board devices-at-scale A; CLAUDE.md
+#: "Built for large fleets"): a summary by outcome, the groups needing a look open while they
+#: stay within it, the rest closed. At or under it the list is one table, as before.
+GROUP_OVER = 50
+
+#: The groups, in the sentence's order, each device in the first that holds it: its key, and
+#: its words for one device and for several.
+GROUPS = (("down", "not answering", "not answering"),
+          ("departs", "differing from its intent", "differing from their intent"),
+          ("planned", "under an operation", "under an operation"),
+          ("warn", "waiting to be onboarded", "waiting to be onboarded"),
+          ("unknown", "not probed yet", "not probed yet"),
+          ("intent_moved", "with intent changed since measured",
+           "with intent changed since measured"),
+          ("changed_since_measured", "changed on the device since measured",
+           "changed on the device since measured"),
+          ("at_intent_old", "at intent when last read, not read since",
+           "at intent when last read, not read since"))
+
+#: The groups opened while they fit: the ones the sentence's lead names.
+LOOK = ("down", "departs")
+
+
+def category(r: dict) -> str:
+    """The one group row *r* sits in (C450): the first of GROUPS that holds it, else
+    "rest". Not answering comes before everything, then differing from its intent, then
+    the status the sentence counts, then the intent ones."""
+    status = (r.get("status") or {}).get("state")
+    intent = (r.get("intent") or {}).get("state")
+    if status == "danger":
+        return "down"
+    if intent == "departs":
+        return "departs"
+    if status in ("planned", "warn", "unknown"):
+        return status
+    if intent in ("intent_moved", "changed_since_measured", "at_intent_old"):
+        return intent
+    return "rest"
+
+
+def groups(d: dict) -> list:
+    """The Devices list's groups (C450, board devices-at-scale): ``[]`` for an unreadable
+    list or GROUP_OVER rows or fewer (drawn as one table), else one ``{"key", "words",
+    "rows", "open"}`` per group holding a row, in GROUPS' order and "rest" last. The
+    headings count each row once, standing in for the sentence. A LOOK group opens while
+    the open rows stay within GROUP_OVER, so the page never draws one long list; every
+    other group is closed."""
+    rows = d.get("rows") or []
+    if d.get("error") or len(rows) <= GROUP_OVER:
+        return []
+    held = {}
+    for r in rows:
+        held.setdefault(category(r), []).append(r)
+    out, drawn = [], 0
+    for key, one, many in GROUPS:
+        got = held.get(key)
+        if not got:
+            continue
+        show = key in LOOK and drawn + len(got) <= GROUP_OVER
+        drawn += len(got) if show else 0
+        out.append({"key": key, "words": f"{len(got)} {one if len(got) == 1 else many}",
+                    "rows": got, "open": show})
+    rest = held.get("rest")
+    if rest:
+        every = all((r.get("status") or {}).get("state") == "ok"
+                    and (r.get("intent") or {}).get("state") == "at_intent" for r in rest)
+        words = ("answer and run their intent" if len(rest) > 1 else "answers and runs its intent") \
+            if every else "with nothing known to be wrong"
+        out.append({"key": "rest", "words": f"{len(rest)} {words}", "rows": rest, "open": False})
+    return out
+
+
 def matching(ref, values):
     """The devices an action on Devices' selection names when the selection is ALL MATCHING
     (the operator's walk, 2026-10-18, B): None unless *values* (a request's) carry

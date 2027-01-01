@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1320">
+<title>Devices at scale board</title>
+<!-- Board: the Devices list past 50 rows (C450; CLAUDE.md, "Built for large fleets": a screen
+     listing devices leads with a summary, groups and collapses, offers filter and search, and
+     never draws one long expanded list). Up to 50 rows the list is board A's (FleetSelect, C593)
+     unchanged: one table. Past 50, the rows drawn are grouped by what the one sentence counts
+     them by, in its order: not answering, differing from intent, under an operation, waiting to
+     be onboarded, not probed yet, measured before a change, and the rest, which answer and run
+     their intent. Each group is a fold headed by its count and words, holding the same table
+     (the same columns, each header sorting its own rows). The groups that need a look (not
+     answering, differing) are open while the rows they open stay within 50; every other group,
+     and a look group past that, is closed. The head box that ticked every row shown moves into
+     the selection bar, "Select the 900 shown", and ticks every row of every group, so ALL
+     MATCHING is carried as before. Three artboards: (A) 900 devices, a few needing a look; (B) a
+     search that matches 12, one table as today; (C) 320 not answering, the group closed with its
+     count. On the product's real stylesheet, linked relatively; inline CSS only for the board's
+     chrome. Example names only: acc0001 and the like. Signed off under the Phase 7 mode
+     (docs/STANDING_APPROVAL_LOG.md, "Board devices-at-scale"). -->
+<link rel="stylesheet" href="../../static/css/nmas-v2.css">
+<style>
+/* Board chrome only, outside the product. */
+body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #15191E; }
+.boardhead { width: 1040px; margin: 0 auto; padding: 22px 0 8px; font-size: 13px; color: #333; }
+.boardhead h1 { font-size: 18px; margin: 0 0 4px; }
+.artlabel { width: 1040px; margin: 28px auto 8px; font-size: 13px; color: #333; box-sizing: border-box; }
+.art { width: 1040px; margin: 0 auto 40px; box-shadow: 0 2px 14px rgba(0,0,0,.18); background: var(--ground); padding: 24px 32px; box-sizing: border-box; }
+.mock-cap { background: #FFFBEA; color: #1B1F24; border-bottom: 3px solid #8A6A00; padding: 10px 24px 12px; font-size: 12.5px; line-height: 1.45; }
+.mock-cap p { margin: 2px 0; }
+</style>
+</head>
+<body class="board">
+<div class="boardhead">
+<h1>The Devices list past 50 rows (signed off under the Phase 7 mode)</h1>
+<div>Up to 50 rows drawn, the list is board A's, unchanged. Past 50, the rows are grouped by what the sentence counts, in its order, each group a fold with its count, and the headings stand in for the sentence. The groups needing a look open while they stay within 50 rows; the rest are closed. One box in the selection bar ticks every row shown, in every group. Monitoring › Coverage's grid follows the same rule past 50 devices (D).</div>
+</div>
+
+<!-- ============================================================ A -->
+<div class="artlabel mock-cap"><p><strong>A. 900 devices: the bar, and the groups, the two needing a look open</strong></p>
+<p>The group headings are the summary: each count once, so the one sentence board A draws above the list is not drawn here (it would say each count again). Each group's table is board A's, its headers sorting that group's rows. "Select the 900 shown" in the bar ticks every row of every group; all 900 ticked carries ALL MATCHING as before. Opening a closed group draws its rows in place. A device sits in the first group that holds it, in the sentence's order: one not answering that also differs from its intent is in Not answering.</p></div>
+<div class="art"><section class="card devices">
+  <div class="dev-bar">
+    <span><strong>0 selected</strong></span>
+    <span class="dev-bar-acts">
+      <label class="dev-all-bar"><input type="checkbox"> Select the 900 shown</label>
+      <button type="button" class="btn btn-primary">Actions</button>
+      <button type="button" class="btn" disabled>Clear selection</button>
+    </span>
+  </div>
+  <details class="dev-group" open>
+    <summary><strong>3 not answering</strong></summary>
+    <div class="table-wrap"><table class="table dev-table">
+      <thead><tr><th></th><th>Device</th><th>Status</th><th>Address</th><th>Platform</th><th>Intent</th><th>Startup</th><th>Last measured</th></tr></thead>
+      <tbody>
+        <tr><td><input type="checkbox"></td><th scope="row"><a href="#">acc0412</a><span class="muted"> · access</span></th><td><span class="badge badge-danger">Not reachable</span></td><td class="mono">192.0.2.41</td><td>IOS</td><td><span class="badge badge-ok">At intent</span></td><td><span class="badge badge-ok">Saved</span></td><td>2 h ago</td></tr>
+        <tr><td><input type="checkbox"></td><th scope="row"><a href="#">acc0733</a><span class="muted"> · access</span></th><td><span class="badge badge-danger">Not reachable</span></td><td class="mono">192.0.2.73</td><td>IOS</td><td><span class="badge badge-ok">At intent</span></td><td><span class="badge badge-ok">Saved</span></td><td>2 h ago</td></tr>
+        <tr><td><input type="checkbox"></td><th scope="row"><a href="#">dis0009</a><span class="muted"> · distribution</span></th><td><span class="badge badge-danger">Not reachable</span></td><td class="mono">2001:db8::9</td><td>IOS-XE</td><td><span class="badge badge-ok">At intent</span></td><td><span class="badge badge-ok">Saved</span></td><td>3 h ago</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="dev-group" open>
+    <summary><strong>2 differing from their intent</strong></summary>
+    <div class="table-wrap"><table class="table dev-table">
+      <thead><tr><th></th><th>Device</th><th>Status</th><th>Address</th><th>Platform</th><th>Intent</th><th>Startup</th><th>Last measured</th></tr></thead>
+      <tbody>
+        <tr><td><input type="checkbox"></td><th scope="row"><a href="#">cor0002</a><span class="muted"> · core</span></th><td><span class="badge badge-ok">Reachable</span></td><td class="mono">192.0.2.2</td><td>IOS-XE</td><td><span class="badge badge-warn">Differs from intent</span></td><td><span class="badge badge-ok">Saved</span></td><td>20 min ago</td></tr>
+        <tr><td><input type="checkbox"></td><th scope="row"><a href="#">edg0117</a><span class="muted"> · edge</span></th><td><span class="badge badge-ok">Reachable</span></td><td class="mono">192.0.2.117</td><td>IOS-XE</td><td><span class="badge badge-warn">Differs from intent</span></td><td><span class="badge badge-warn">Not saved</span></td><td>1 h ago</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="dev-group"><summary><strong>1 under an operation</strong></summary></details>
+  <details class="dev-group"><summary><strong>4 not probed yet</strong></summary></details>
+  <details class="dev-group"><summary><strong>890 answer and run their intent</strong></summary></details>
+  <p class="dev-actions muted">Startup is the hourly startup check's last reading: it compares the accounts only. A device pending onboarding has no tick.</p>
+</section></div>
+
+<!-- ============================================================ B -->
+<div class="artlabel mock-cap"><p><strong>B. A search that matches 12: one table, as board A draws it</strong></p>
+<p>50 rows or fewer drawn is board A's list unchanged: no groups, the head box in the table's header, "Showing 12 of 900."</p></div>
+<div class="art"><section class="card devices">
+  <p class="doc-summary devices-said"><strong>Of the 12 shown, all 12 devices answer and run their intent.</strong></p>
+  <div class="dev-bar"><span><strong>0 selected</strong></span><span class="dev-bar-acts"><button type="button" class="btn btn-primary">Actions</button> <button type="button" class="btn" disabled>Clear selection</button></span></div>
+  <p class="muted dev-shown">Showing 12 of 900.</p>
+  <div class="table-wrap"><table class="table dev-table">
+    <thead><tr><th><input type="checkbox"></th><th>Device</th><th>Status</th><th>Address</th><th>Platform</th><th>Intent</th><th>Startup</th><th>Last measured</th></tr></thead>
+    <tbody>
+      <tr><td><input type="checkbox"></td><th scope="row"><a href="#">cor0001</a><span class="muted"> · core</span></th><td><span class="badge badge-ok">Reachable</span></td><td class="mono">192.0.2.1</td><td>IOS-XE</td><td><span class="badge badge-ok">At intent</span></td><td><span class="badge badge-ok">Saved</span></td><td>20 min ago</td></tr>
+      <tr><td colspan="8" class="muted">… 11 more rows, as board A draws them</td></tr>
+    </tbody>
+  </table></div>
+</section></div>
+
+<!-- ============================================================ C -->
+<div class="artlabel mock-cap"><p><strong>C. 320 not answering: that group is closed too, its count leading</strong></p>
+<p>A look group past 50 rows is closed like the rest, so the page never draws one long list; opening the group, or a search or a filter, draws them.</p></div>
+<div class="art"><section class="card devices">
+  <div class="dev-bar"><span><strong>0 selected</strong></span><span class="dev-bar-acts"><label class="dev-all-bar"><input type="checkbox"> Select the 900 shown</label> <button type="button" class="btn btn-primary">Actions</button> <button type="button" class="btn" disabled>Clear selection</button></span></div>
+  <details class="dev-group"><summary><strong>320 not answering</strong></summary></details>
+  <details class="dev-group"><summary><strong>4 not probed yet</strong></summary></details>
+  <details class="dev-group"><summary><strong>576 answer and run their intent</strong></summary></details>
+</section></div>
+
+<!-- ============================================================ D -->
+<div class="artlabel mock-cap"><p><strong>D. Monitoring › Coverage at 900 devices: the summary, then the grid grouped the same way</strong></p>
+<p>The summary line stays as it is ("888 of 900 devices fully covered · …"). Past 50 devices the grid is grouped in the summary's order: not reporting, a saved config that could not be read, a template missing, fully covered. Each device sits in the first group that holds it. The groups to look at open while they stay within 50 rows, and fully covered is closed. One box above the groups ticks every device with a missing template, and the Deploy missing templates… bar appears as before. The legend and IP SLA below the grid are unchanged. The table under them (not in intent, then declined) keeps its rows up to 50; past that it is in its two parts, each a fold with its count, open while the open rows stay within 50. With no IP SLA policy, all 900 devices are not-in-intent rows with the same reason, so that fold is closed.</p></div>
+<div class="art"><section class="card coverage">
+  <p class="cov-head">888 of 900 devices fully covered <span class="muted">· 9 templates missing on 7 devices · <strong class="cov-nr-count">5 not reporting</strong> on 5 devices</span></p>
+  <p class="muted cov-profile">Read 2 min ago by Mercury's coverage reader, at once after a commit and every 5 minutes.</p>
+  <p class="cov-all-bar"><label><input type="checkbox"> Select the 7 devices with a missing template</label></p>
+  <details class="dev-group cov-group" open>
+    <summary><strong>5 not reporting</strong></summary>
+    <div class="table-wrap"><table class="table cov-grid">
+      <thead><tr><th class="gcheck"></th><th class="gdev">Device</th><th class="gc">SNMP</th><th class="gc">Syslog</th><th class="gc">Heartbeat</th><th class="gc">IP SLA</th></tr></thead>
+      <tbody>
+        <tr><td class="gcheck"></td><th scope="row" class="gdev"><a href="#">acc0102</a> <span class="muted">IOS</span></th><td class="gc"><span class="m-nr">!</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-na">n/a</span></td></tr>
+        <tr><td class="gcheck"></td><th scope="row" class="gdev"><a href="#">acc0417</a> <span class="muted">IOS</span></th><td class="gc"><span class="m-nr">!</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-na">n/a</span></td></tr>
+        <tr><td class="gcheck"></td><th scope="row" class="gdev"><a href="#">dis0021</a> <span class="muted">IOS-XE</span></th><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-nr">!</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td></tr>
+        <tr><td class="gcheck"></td><th scope="row" class="gdev"><a href="#">edg0033</a> <span class="muted">IOS-XE</span></th><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-nr">!</span></td><td class="gc"><span class="m-ok">✓</span></td></tr>
+        <tr><td class="gcheck"></td><th scope="row" class="gdev"><a href="#">cor0004</a> <span class="muted">IOS-XE</span></th><td class="gc"><span class="m-nr">!</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="dev-group cov-group" open>
+    <summary><strong>7 with a missing template</strong></summary>
+    <div class="table-wrap"><table class="table cov-grid">
+      <thead><tr><th class="gcheck"></th><th class="gdev">Device</th><th class="gc">SNMP</th><th class="gc">Syslog</th><th class="gc">Heartbeat</th><th class="gc">IP SLA</th></tr></thead>
+      <tbody>
+        <tr><td class="gcheck"><input type="checkbox"></td><th scope="row" class="gdev"><a href="#">acc0009</a> <span class="muted">IOS</span></th><td class="gc"><span class="m-no"></span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-na">n/a</span></td></tr>
+        <tr><td class="gcheck"><input type="checkbox"></td><th scope="row" class="gdev"><a href="#">acc0310</a> <span class="muted">IOS</span></th><td class="gc"><span class="m-no"></span></td><td class="gc"><span class="m-no"></span></td><td class="gc"><span class="m-ok">✓</span></td><td class="gc"><span class="m-na">n/a</span></td></tr>
+        <tr><td class="gcheck"><input type="checkbox"></td><th scope="row" class="gdev"><a href="#">…</a> <span class="muted">five more rows</span></th><td class="gc"></td><td class="gc"></td><td class="gc"></td><td class="gc"></td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="dev-group cov-group"><summary><strong>888 fully covered</strong></summary></details>
+  <p class="cov-legend muted">(the legend, as today)</p>
+  <details class="dev-group cov-group"><summary><strong>900 not in intent</strong></summary></details>
+  <details class="dev-group cov-group" open>
+    <summary><strong>2 declined</strong></summary>
+    <div class="table-wrap"><table class="table cov-decline">
+      <thead><tr><th>Device</th><th>What is not covered, and why</th><th>Fix it here</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="#">acc0555</a></th><td><span class="badge badge-muted">Declined</span> <strong>Syslog</strong> <span class="why">Declined by a person, Dec 30: "lab bench device".</span></td><td class="cov-fix"><button type="button" class="btn btn-small">Undo decline…</button></td></tr>
+        <tr><th scope="row"><a href="#">acc0556</a></th><td><span class="badge badge-muted">Declined</span> <strong>Syslog</strong> <span class="why">Declined by a person, Dec 30: "lab bench device".</span></td><td class="cov-fix"><button type="button" class="btn btn-small">Undo decline…</button></td></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section></div>
+</body>
+</html>

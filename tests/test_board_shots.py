@@ -1988,6 +1988,40 @@ def test_devices(lab, monkeypatch):            # noqa: F811 (Save's lab, importe
         _group_a_page("devices-selected", served, "/v2/devices", widths, act=tick_and_open)
 
 
+def test_devices_at_scale(lab, monkeypatch):            # noqa: F811 (Save's lab, imported above)
+    """C450: Devices past 50 rows beside board devices-at-scale A (docs/boards/
+    devices-at-scale.html) at 1280 and 390, on Save's lab holding test_scale's 900-device fleet
+    (tests/fixtures/fleet_scale.py), the reachability reader having read three not answering
+    and the rest answering: the bar's "Select the 900 shown", the not-answering group open, the
+    rest closed."""
+    from tests import browser
+    from tests.fixtures.fleet_scale import build_fleet
+    from tests.test_save_v2 import _store
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from modules.nsot import listref
+
+    rows = build_fleet(900)
+    monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
+    monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(r) for r in rows])
+    _store("reachability", {"devices": {
+        r["ip"]: {"hostname": r["hostname"], "list": "Lab", "answering": n >= 3}
+        for n, r in enumerate(rows)}})
+    import app as A
+    _r = lab["client"].get("/v2/devices").get_data(as_text=True)
+    assert '<details class="dev-group" data-group="down" open>' in _r, \
+        "the shot's data draws the not-answering group open, or the shot shows another state"
+    from tests import coverage_held
+    monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(r) for r in rows])
+    coverage_held.read(monkeypatch, "Lab")
+    with browser.Served(A.app) as served:
+        _shoot("devices-at-scale", "devices-at-scale.html", lambda w: "/v2/devices", served,
+               widths=((1280, 1.0), (390, 2.0)), settled="document.querySelector('.dev-group')")
+        _shoot("coverage-at-scale", "", lambda w: "/v2/monitoring/coverage", served,
+               widths=((1280, 1.0), (390, 2.0)), settled="document.querySelector('.cov-group')")
+
+
 def _planned_reload(monkeypatch, host, unreachable, list_name):
     """Board PS's world: *host* held by a Reload at its wait (the reload's own steps noted on
     a real hold) inside its window, which predicts *unreachable*. Returns the hold's context

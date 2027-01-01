@@ -38,14 +38,7 @@ LIMIT = 50
 
 #: Pages that draw a long expanded list today: {path: why, and where the fix is owed}. Only
 #: shrinks (`test_every_excused_page_still_violates`).
-EXCUSED = {
-    "/v2/devices": "every row drawn; 7.4's revised Devices board (summary, groups, paging) is "
-                   "owed (C450, NSOT_STAGE7_PLAN 15.1 B)",
-    "/v2/devices/table": "the same list, redrawn on a filter (C450)",
-    "/v2/monitoring/coverage": "the grid draws every device; owed with 7.4's large-fleet rule "
-                               "(C450)",
-    "/v2/monitoring/coverage/table": "the same grid, redrawn (C450)",
-}
+EXCUSED = {}
 
 NAMES = re.compile(r"\b(?:cor|edg|acc|dis)\d{4}\b")
 CLOSED_DETAILS = re.compile(r"<details(?![^>]*\bopen\b)[^>]*>.*?</details>", re.S | re.I)

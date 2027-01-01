@@ -105,6 +105,14 @@ Every device against every monitoring section, read from each device's committed
 line above the grid gives the answer first: how many devices are fully covered, how many
 templates are missing, and how many are not reporting.
 
+With more than 50 devices, the grid is grouped in that line's order: not reporting, a saved
+config that could not be read, a template missing, fully covered. Each group is a fold headed
+by its count, and each device sits in the first group that holds it. The groups to look at are
+open while they hold 50 rows or fewer between them, and fully covered is closed. One box above
+the groups, **Select the N devices with a missing template**, ticks every device that has
+one, in closed groups too. The table under the grid (not in intent, then declined) is grouped
+the same way past 50 rows.
+
 Mercury's coverage reader works the grid out in the background, at once after a saved config,
 intent, a template, the inventory or a setting is committed, and every 5 minutes besides, so
 the page never waits on reading every device's saved config. The line under the summary says

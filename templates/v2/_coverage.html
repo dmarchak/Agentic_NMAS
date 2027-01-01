@@ -1,4 +1,85 @@
 {%- from "v2/_macros.html" import icon, stamp, how, badge, clock -%}
+{#- The not-in-intent and declined table (C718's boards A and C): *gaps* and *declined*, the
+    whole of each, or one part past the bound (C450); *first* carries the table's id. -#}
+{%- macro decl_table(c, gaps, declined, first) %}
+  <div class="table-wrap"><table class="table cov-decline"{% if first %} id="cov-decline"{% endif %}>
+    <thead><tr><th scope="col">Device</th><th scope="col">What is not covered, and why</th><th scope="col">Fix it here</th></tr></thead>
+    <tbody>
+    {%- for g in gaps %}
+    <tr data-device="{{ g.host }}"><th scope="row"><a href="{{ url_for('device_v2.device', name=g.host) }}">{{ g.host }}</a></th>
+      <td>{{ badge('Not in intent', 'warn') }} <strong>IP SLA</strong> <span class="why">{{ g.why }}. {{ g.host }}'s intent has none.</span></td>
+      <td class="cov-fix">{% if g.suggested %}<a class="btn btn-small" data-op="monitoring-templates" href="{{ url_for('v2.ip_sla', list=c.list, device=g.host) }}">Add to intent…</a>{% endif %}<button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=c.list, device=g.host, section=g.section) }}" hx-target="#decline-card" hx-swap="outerHTML">Decline…</button></td></tr>
+    {%- endfor %}
+    {%- for x in declined %}
+    <tr id="decl-{{ x.host }}-{{ x.section }}" data-device="{{ x.host }}" data-declined="{{ x.section }}"><th scope="row"><a href="{{ url_for('device_v2.device', name=x.host) }}">{{ x.host }}</a></th>
+      <td>{{ badge('Declined', 'muted') }} <strong>{{ x.section_words }}</strong> <span class="why">Declined by {{ x.by | people }}, {{ clock(x.at, 'date') }}: "{{ x.reason }}". Not a gap: the summary counts it as declined, never as covered or missing.</span></td>
+      <td class="cov-fix"><button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=c.list, device=x.host, section=x.section, undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button></td></tr>
+    {%- endfor %}
+    </tbody></table></div>
+{%- endmacro %}
+{#- One grid of the devices' rows (C450): the whole network, or one group of it past
+    `device_list.GROUP_OVER` devices, the head box drawn only when *head* (grouped, it is
+    above the groups). -#}
+{%- macro cov_grid(c, rows, head, offered) %}
+    <div class="table-wrap">
+      <table class="table cov-grid">
+        <thead><tr>
+          <th scope="col" class="gcheck">{% if head and offered %}<input type="checkbox" x-ref="all" x-on:change="pickAll" aria-label="Select every device with a missing template" title="Select every device with a missing template">{% else %}<span class="sr-only">Select</span>{% endif %}</th>
+          <th scope="col" class="gdev">Device</th>
+          {%- for col in c.columns %}
+          <th scope="col" class="gc"{% if col.connector %} title="{{ col.words }} through {{ col.connector }}"{% endif %}>{{ col.words }}</th>
+          {%- endfor %}
+        </tr></thead>
+        <tbody>
+          {%- for d in rows %}
+          <tr data-key="cov-{{ d.host }}">
+            <td class="gcheck"{% if not d.selectable %} title="Nothing to deploy: {{ d.why_not }}{% if d.not_reporting %}. A template not reporting is diagnosed, not redeployed{% endif %}"{% endif %}>
+              {%- if d.selectable %}<input type="checkbox" name="device" value="{{ d.host }}" id="cov-{{ d.host }}" data-missing="{{ d.supplies | length }}"{% if d.checked %} checked{% endif %} x-on:change="recount" aria-label="Select {{ d.host }}: {{ d.supplies | length }} missing" title="{{ d.supplies | length }} missing the profile supplies: {{ d.supplies | join(', ') }}">
+              {%- else %}{#- No box where nothing can be deployed (the signed note: "no box on a fully
+                  covered device"; C377: nine faded boxes on the host, none tickable). The why
+                  is on the row, for hover and a screen reader. #}<span class="sr-only">Nothing to deploy: {{ d.why_not }}{% if d.not_reporting %}. A template not reporting is diagnosed, not redeployed{% endif %}</span>{% endif -%}
+            </td>
+            <th scope="row" class="gdev">
+              <a href="{{ url_for('device_v2.device', name=d.host) }}">{{ d.host }}</a> <span class="muted"{% if d.platform %} title="{{ d.platform }}"{% endif %}>{{ (d.platform | platform_words) or 'platform unknown' }}</span>
+              {%- if d.golden == 'none' %}<span class="cov-why">No committed saved config: nothing shows it configured.</span>{% endif %}
+              {%- if d.golden == 'unreadable' %}<span class="cov-why">Its saved config could not be read ({{ d.error }}): not the same as not configured.</span>{% endif %}
+            </th>
+            {%- for col in c.columns %}{% set cell = d.cells[col.key] %}{% set at = d.host ~ ' · ' ~ col.words ~ ': ' %}
+            {%- if cell.state == 'ok' %}
+            <td class="gc" data-state="ok"{% if cell.measured_from %} data-measured-from="{{ cell.measured_from }}"{% endif %} title="{{ at }}{{ cell.words if cell.measured_from else 'configured' }}{% if cell.reporting %}; {{ cell.reporting.words }}{% endif %}"><span class="sr-only">{{ cell.words if cell.measured_from else 'configured' }}</span><span class="m-ok" aria-hidden="true">{{ icon('check', 14) }}</span></td>
+            {%- elif cell.state == 'not_reporting' %}
+            <td class="gc" data-state="not_reporting"><a class="nr-link" href="{{ url_for('device_v2.device', name=d.host, tab=cell.where) }}" title="{{ at }}{{ cell.words }}. Opens {{ d.host }} › {{ cell.where | capital }} to find why: a deploy does not fix this" aria-label="{{ d.host }} {{ col.words }} {{ cell.words }}; find why on its {{ cell.where | capital }} tab"><span class="m-nr" aria-hidden="true">!</span></a></td>
+            {%- elif col.key == 'ip_sla' and cell.state == 'unused' %}
+            {#- IP SLA is reached from its cells until it folds into the profile (the operator,
+                2026-10-02): the ring is the link to its page, scoped to this device. #}
+            <td class="gc" data-state="unused"><a class="nr-link" href="{{ url_for('v2.ip_sla', list=c.list, device=d.host) }}" title="{{ at }}not configured: {{ cell.words }}" aria-label="{{ d.host }} IP SLA not configured: {{ cell.words }}"><span class="m-no" aria-hidden="true"></span></a></td>
+            {%- elif cell.state == 'not_rendered' %}
+            {#- C566: the profile supplies it and the device's template drops it, so Apply cannot
+                send it; the way out is the template, on Templates. -#}
+            <td class="gc" data-state="not_rendered"><a class="nr-link" href="{{ url_for('templates_v2.page', list=c.list) }}" title="{{ at }}{{ cell.words }}" aria-label="{{ at }}{{ cell.words }}"><span class="m-drop" aria-hidden="true">{{ icon('warn', 14) }}</span></a></td>
+            {%- elif cell.state in ('gap', 'gap_open') %}
+            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}not configured: {{ cell.words }}{% if cell.state == 'gap' %}. Select the device to deploy it{% endif %}"><span class="sr-only">not configured: {{ cell.words }}</span><span class="m-no" aria-hidden="true"></span></td>
+            {%- elif cell.state == 'unknown' %}
+            <td class="gc" data-state="unknown" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-unk" aria-hidden="true">{{ icon('info', 14) }}</span></td>
+            {%- elif cell.state == 'declined' %}
+            {#- C1305: a person's decline is its own mark, who and why on hover; it opens its Undo
+                decline row below the grid. -#}
+            <td class="gc" data-state="declined"><a class="nr-link" href="#decl-{{ d.host }}-{{ cell.section }}" title="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row" aria-label="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row"><span class="m-decl" aria-hidden="true">declined</span></a></td>
+            {%- elif cell.state in ('not_applicable', 'excluded', 'unused') %}
+            {#- C1305: never blank. Not applicable (the profile scopes it away from this platform
+                or role), an older exclusion, or a connector this network does not use: "n/a",
+                why on hover. -#}
+            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-na" aria-hidden="true">n/a</span></td>
+            {%- else %}
+            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-na" aria-hidden="true">{{ cell.state | replace('_', ' ') }}</span></td>
+            {%- endif %}
+            {%- endfor %}
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+{%- endmacro %}
 {#- Monitoring > Coverage, the REDRAW (artboard A, signed off 2026-10-02; NSOT_GUI_BRIEF 14.3).
     Every cell's state is decided by modules/monitoring_coverage.fleet(); this draws it as an
     icon, its why on hover and in words for a screen reader: a tick for configured, a quiet
@@ -74,64 +155,24 @@
     <div class="notice notice-muted cov-nothing" id="cov-nothing">{{ icon('info') }}<p><strong>Nothing can be deployed from here:</strong> every device has every template the profile supplies.
       {%- if c.ip_sla_missing %} IP SLA on {{ c.ip_sla_missing | join(', ') }} has no probe chosen yet: choose one on the IP SLA page, from the device's IP SLA ring; once committed, it is deployed from here.{% endif %}</p></div>
     {%- endif %}
-    <div class="table-wrap">
-      <table class="table cov-grid">
-        <thead><tr>
-          <th scope="col" class="gcheck">{% if offered %}<input type="checkbox" x-ref="all" x-on:change="pickAll" aria-label="Select every device with a missing template" title="Select every device with a missing template">{% else %}<span class="sr-only">Select</span>{% endif %}</th>
-          <th scope="col" class="gdev">Device</th>
-          {%- for col in c.columns %}
-          <th scope="col" class="gc"{% if col.connector %} title="{{ col.words }} through {{ col.connector }}"{% endif %}>{{ col.words }}</th>
-          {%- endfor %}
-        </tr></thead>
-        <tbody>
-          {%- for d in c.devices %}
-          <tr data-key="cov-{{ d.host }}">
-            <td class="gcheck"{% if not d.selectable %} title="Nothing to deploy: {{ d.why_not }}{% if d.not_reporting %}. A template not reporting is diagnosed, not redeployed{% endif %}"{% endif %}>
-              {%- if d.selectable %}<input type="checkbox" name="device" value="{{ d.host }}" id="cov-{{ d.host }}" data-missing="{{ d.supplies | length }}"{% if d.checked %} checked{% endif %} x-on:change="recount" aria-label="Select {{ d.host }}: {{ d.supplies | length }} missing" title="{{ d.supplies | length }} missing the profile supplies: {{ d.supplies | join(', ') }}">
-              {%- else %}{#- No box where nothing can be deployed (the signed note: "no box on a fully
-                  covered device"; C377: nine faded boxes on the host, none tickable). The why
-                  is on the row, for hover and a screen reader. #}<span class="sr-only">Nothing to deploy: {{ d.why_not }}{% if d.not_reporting %}. A template not reporting is diagnosed, not redeployed{% endif %}</span>{% endif -%}
-            </td>
-            <th scope="row" class="gdev">
-              <a href="{{ url_for('device_v2.device', name=d.host) }}">{{ d.host }}</a> <span class="muted"{% if d.platform %} title="{{ d.platform }}"{% endif %}>{{ (d.platform | platform_words) or 'platform unknown' }}</span>
-              {%- if d.golden == 'none' %}<span class="cov-why">No committed saved config: nothing shows it configured.</span>{% endif %}
-              {%- if d.golden == 'unreadable' %}<span class="cov-why">Its saved config could not be read ({{ d.error }}): not the same as not configured.</span>{% endif %}
-            </th>
-            {%- for col in c.columns %}{% set cell = d.cells[col.key] %}{% set at = d.host ~ ' · ' ~ col.words ~ ': ' %}
-            {%- if cell.state == 'ok' %}
-            <td class="gc" data-state="ok"{% if cell.measured_from %} data-measured-from="{{ cell.measured_from }}"{% endif %} title="{{ at }}{{ cell.words if cell.measured_from else 'configured' }}{% if cell.reporting %}; {{ cell.reporting.words }}{% endif %}"><span class="sr-only">{{ cell.words if cell.measured_from else 'configured' }}</span><span class="m-ok" aria-hidden="true">{{ icon('check', 14) }}</span></td>
-            {%- elif cell.state == 'not_reporting' %}
-            <td class="gc" data-state="not_reporting"><a class="nr-link" href="{{ url_for('device_v2.device', name=d.host, tab=cell.where) }}" title="{{ at }}{{ cell.words }}. Opens {{ d.host }} › {{ cell.where | capital }} to find why: a deploy does not fix this" aria-label="{{ d.host }} {{ col.words }} {{ cell.words }}; find why on its {{ cell.where | capital }} tab"><span class="m-nr" aria-hidden="true">!</span></a></td>
-            {%- elif col.key == 'ip_sla' and cell.state == 'unused' %}
-            {#- IP SLA is reached from its cells until it folds into the profile (the operator,
-                2026-10-02): the ring is the link to its page, scoped to this device. #}
-            <td class="gc" data-state="unused"><a class="nr-link" href="{{ url_for('v2.ip_sla', list=c.list, device=d.host) }}" title="{{ at }}not configured: {{ cell.words }}" aria-label="{{ d.host }} IP SLA not configured: {{ cell.words }}"><span class="m-no" aria-hidden="true"></span></a></td>
-            {%- elif cell.state == 'not_rendered' %}
-            {#- C566: the profile supplies it and the device's template drops it, so Apply cannot
-                send it; the way out is the template, on Templates. -#}
-            <td class="gc" data-state="not_rendered"><a class="nr-link" href="{{ url_for('templates_v2.page', list=c.list) }}" title="{{ at }}{{ cell.words }}" aria-label="{{ at }}{{ cell.words }}"><span class="m-drop" aria-hidden="true">{{ icon('warn', 14) }}</span></a></td>
-            {%- elif cell.state in ('gap', 'gap_open') %}
-            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}not configured: {{ cell.words }}{% if cell.state == 'gap' %}. Select the device to deploy it{% endif %}"><span class="sr-only">not configured: {{ cell.words }}</span><span class="m-no" aria-hidden="true"></span></td>
-            {%- elif cell.state == 'unknown' %}
-            <td class="gc" data-state="unknown" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-unk" aria-hidden="true">{{ icon('info', 14) }}</span></td>
-            {%- elif cell.state == 'declined' %}
-            {#- C1305: a person's decline is its own mark, who and why on hover; it opens its Undo
-                decline row below the grid. -#}
-            <td class="gc" data-state="declined"><a class="nr-link" href="#decl-{{ d.host }}-{{ cell.section }}" title="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row" aria-label="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row"><span class="m-decl" aria-hidden="true">declined</span></a></td>
-            {%- elif cell.state in ('not_applicable', 'excluded', 'unused') %}
-            {#- C1305: never blank. Not applicable (the profile scopes it away from this platform
-                or role), an older exclusion, or a connector this network does not use: "n/a",
-                why on hover. -#}
-            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-na" aria-hidden="true">n/a</span></td>
-            {%- else %}
-            <td class="gc" data-state="{{ cell.state }}" title="{{ at }}{{ cell.words }}"><span class="sr-only">{{ cell.words }}</span><span class="m-na" aria-hidden="true">{{ cell.state | replace('_', ' ') }}</span></td>
-            {%- endif %}
-            {%- endfor %}
-          </tr>
-          {%- endfor %}
-        </tbody>
-      </table>
-    </div>
+    {%- set grouped = c | coverage_groups %}
+    {%- if grouped %}
+    {#- C450 (board devices-at-scale D): past `device_list.GROUP_OVER` devices, one fold per
+        group in the summary's order, its heading the count; the groups to look at open while
+        they fit, fully covered closed. Every group's boxes are the form's, so the box above
+        them and the bar count them all. -#}
+    {%- if offered %}
+    <p class="cov-all-bar"><label><input type="checkbox" x-ref="all" x-on:change="pickAll"> Select the {{ offered | length }} device{{ 's' if offered | length != 1 }} with a missing template</label></p>
+    {%- endif %}
+    {%- for g in grouped %}
+    <details class="dev-group cov-group" data-group="{{ g.key }}"{% if g.open %} open{% endif %}>
+      <summary><strong>{{ g.words }}</strong></summary>
+      {{ cov_grid(c, g.rows, false, offered) }}
+    </details>
+    {%- endfor %}
+    {%- else %}
+    {{ cov_grid(c, c.devices, true, offered) }}
+    {%- endif %}
   </form>
   {#- Each mark's name on one line, what it means and what a click on it opens on its hover
       (Stage 5 step 6, the survey's Coverage line: "shorten the 4-line legend"). -#}
@@ -156,20 +197,19 @@
   {#- C718's board A: a gap a person can fill, or choose not to, with why; board C: what a
       person declined, with who, when and why, and Undo decline…. Neither is ever a gap. -#}
   {%- if c.not_covered or c.declined %}
-  <div class="table-wrap"><table class="table cov-decline" id="cov-decline">
-    <thead><tr><th scope="col">Device</th><th scope="col">What is not covered, and why</th><th scope="col">Fix it here</th></tr></thead>
-    <tbody>
-    {%- for g in c.not_covered %}
-    <tr data-device="{{ g.host }}"><th scope="row"><a href="{{ url_for('device_v2.device', name=g.host) }}">{{ g.host }}</a></th>
-      <td>{{ badge('Not in intent', 'warn') }} <strong>IP SLA</strong> <span class="why">{{ g.why }}. {{ g.host }}'s intent has none.</span></td>
-      <td class="cov-fix">{% if g.suggested %}<a class="btn btn-small" data-op="monitoring-templates" href="{{ url_for('v2.ip_sla', list=c.list, device=g.host) }}">Add to intent…</a>{% endif %}<button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=c.list, device=g.host, section=g.section) }}" hx-target="#decline-card" hx-swap="outerHTML">Decline…</button></td></tr>
-    {%- endfor %}
-    {%- for x in c.declined %}
-    <tr id="decl-{{ x.host }}-{{ x.section }}" data-device="{{ x.host }}" data-declined="{{ x.section }}"><th scope="row"><a href="{{ url_for('device_v2.device', name=x.host) }}">{{ x.host }}</a></th>
-      <td>{{ badge('Declined', 'muted') }} <strong>{{ x.section_words }}</strong> <span class="why">Declined by {{ x.by | people }}, {{ clock(x.at, 'date') }}: "{{ x.reason }}". Not a gap: the summary counts it as declined, never as covered or missing.</span></td>
-      <td class="cov-fix"><button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=c.list, device=x.host, section=x.section, undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button></td></tr>
-    {%- endfor %}
-    </tbody></table></div>
+  {%- set parts = c | coverage_decline_groups %}
+  {%- if parts %}
+  {#- C450 (board devices-at-scale D): past the bound, the table in its two parts, each a fold
+      with its count, open while the open rows fit. -#}
+  {%- for g in parts %}
+  <details class="dev-group cov-group" data-group="{{ g.key }}"{% if g.open %} open{% endif %}>
+    <summary><strong>{{ g.words }}</strong></summary>
+    {{ decl_table(c, g.rows if g.key == 'not_covered' else [], g.rows if g.key == 'declined' else [], loop.first) }}
+  </details>
+  {%- endfor %}
+  {%- else %}
+  {{ decl_table(c, c.not_covered, c.declined, true) }}
+  {%- endif %}
   {%- endif %}
   {%- endif %}
   {%- endif %}

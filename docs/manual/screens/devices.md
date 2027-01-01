@@ -15,6 +15,13 @@ With none to look at it says **Nothing known to be wrong.**, and **All N answer 
 intent.** only when each does. After a search or a filter it speaks of the rows shown. It
 redraws with the list.
 
+With more than 50 rows to draw, the list is grouped instead, in the same order: one fold per
+group, headed by its count ("3 not answering", "890 answer and run their intent"). Each device
+sits in the first group that holds it, so the counts add up to the rows shown, and the headings
+take the sentence's place. The groups to look at (not answering, differing from intent) are
+open while they hold 50 rows or fewer between them; the rest are closed until you open them. A
+search or a filter that matches 50 or fewer draws the one list again.
+
 Each row: the device's status (Reachable or Not reachable, from the reachability reader), its address
 and platform, whether it was at its committed intent when it was last MEASURED and by
 what, and when that was. Hover the time to see when its saved config last changed. Onboardings
@@ -169,7 +176,7 @@ what the check found. An unreadable check record is said above the list.
 
 Tick devices and the bar above the list names them, with **Actions** and **Clear selection**.
 
-The box in the table's head, **Select the N shown**, ticks every row the list shows under the
+The box in the table's head (in the bar, when the list is grouped), **Select the N shown**, ticks every row the list shows, in closed groups too, under the
 current search and filters (a device pending onboarding has no tick, so it is never one of
 them), and unticks them again; with only some rows ticked it shows a dash. The list draws
 every device that matches, so with every row shown ticked the selection is **all matching**,

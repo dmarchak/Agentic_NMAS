@@ -842,3 +842,77 @@ def held(list_name: str, recommended: bool = False, host: str = None) -> dict:
     return dict(c, held={"at": net.get("at", ""), "error": (
         f"its newest read failed: {net['error']}" if net.get("error") else failed),
         "reading": False})
+
+
+#: Past this many devices the grid is drawn grouped (C450, board devices-at-scale D; the
+#: large-fleets rule), as the Devices list is (`device_list.GROUP_OVER`, the one bound).
+def _group_over() -> int:
+    from modules import device_list
+
+    return device_list.GROUP_OVER
+
+
+#: The grid's groups, in the summary's order, each device in the first that holds it: its
+#: key, its words for one device and for several, and whether it is one to look at.
+GROUPS = (("not_reporting", "not reporting", "not reporting", True),
+          ("unreadable", "whose saved config could not be read",
+           "whose saved config could not be read", True),
+          ("gaps", "with a missing template", "with a missing template", True),
+          ("full", "fully covered", "fully covered", False))
+
+
+def category(row: dict) -> str:
+    """The one group a grid row sits in (C450): not reporting, its saved config unreadable,
+    a template missing, else fully covered, the summary line's own order."""
+    if row.get("not_reporting"):
+        return "not_reporting"
+    if row.get("golden") == "unreadable":
+        return "unreadable"
+    if row.get("gaps"):
+        return "gaps"
+    return "full"
+
+
+def groups(c: dict) -> list:
+    """Coverage's groups (C450, board devices-at-scale D): ``[]`` at or under the bound or
+    before the reader's first read (one grid, as before), else one ``{"key", "words",
+    "rows", "open"}`` per group holding a row. A group to look at opens while the open rows
+    stay within the bound, so the page never draws one long grid; fully covered is closed."""
+    rows = c.get("devices") or []
+    bound = _group_over()
+    if (c.get("held") or {}).get("reading") or len(rows) <= bound:
+        return []
+    held = {}
+    for r in rows:
+        held.setdefault(category(r), []).append(r)
+    out, drawn = [], 0
+    for key, one, many, look in GROUPS:
+        got = held.get(key)
+        if not got:
+            continue
+        show = look and drawn + len(got) <= bound
+        drawn += len(got) if show else 0
+        out.append({"key": key, "words": f"{len(got)} {one if len(got) == 1 else many}",
+                    "rows": got, "open": show})
+    return out
+
+
+def decline_groups(c: dict) -> list:
+    """The table under the grid past the bound (C450, board devices-at-scale D): ``[]`` while
+    its rows (not in intent, then declined) stay within `device_list.GROUP_OVER` (one table,
+    as before), else one ``{"key", "words", "rows", "open"}`` per part holding a row, each
+    open while the open rows stay within the bound. At 900 devices with no IP SLA policy
+    every device is a not-in-intent row with the same reason."""
+    parts = (("not_covered", c.get("not_covered") or [], "not in intent"),
+             ("declined", c.get("declined") or [], "declined"))
+    bound = _group_over()
+    if sum(len(rows) for _, rows, _w in parts) <= bound:
+        return []
+    out, drawn = [], 0
+    for key, rows, words in parts:
+        if not rows:
+            continue
+        show = drawn + len(rows) <= bound
+        drawn += len(rows) if show else 0
+        out.append({"key": key, "words": f"{len(rows)} {words}", "rows": rows, "open": show})
+    return out

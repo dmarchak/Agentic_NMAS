@@ -2013,6 +2013,15 @@ section.card.apply.apply-empty > .cov-head { font-size: 16px; font-weight: 400; 
   margin: 0 0 12px; padding: 8px 14px; background: var(--accent-soft); border: 1px solid var(--accent);
   border-radius: var(--r); }
 .dev-bar-acts { display: flex; gap: 10px; align-items: center; }
+/* C450 (board devices-at-scale): past 50 rows the list is grouped, one fold per group, and
+   the box ticking every row shown sits in the bar. */
+.dev-all-bar { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer;
+  white-space: nowrap; }
+.dev-group { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r); padding: 6px 12px; }
+.dev-group > summary { cursor: pointer; font-size: 14px; padding: 4px 0; }
+.dev-group[open] > summary { margin-bottom: 6px; }
+.cov-all-bar { margin: 0 0 8px; font-size: 13px; }
+.cov-all-bar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 /* C918: at phone width the bar wraps, Actions starts the second line at the left, and its
    right-anchored menu ran off the screen's left edge; there the menu is anchored to the bar,
    under it at its right edge, so it stays inside the bar and on the screen however the bar
