@@ -434,7 +434,12 @@ named above is kept read-only for a release.
 The permit box, the master switch, the confirmation and the recomputed plan work as for the
 import. Then each planned object is deleted, in order. A deleted object, and one NetBox says
 is already gone, is dropped from the created record; a delete NetBox refuses is named with its
-reason and stays recorded. The removal is written to the removal record and drawn from it, so
+reason and stays recorded. Then NetBox is **read back**: each object deleted, and each one
+the confirmed preview said would go with them, read by id. The result counts them (gone, still
+there, not read), and is never green while one is still there or not read; each is named,
+deleted or taken. A read by id cannot see an object NetBox took beyond the relationships the
+tool has measured (an interface's addresses, a device's interfaces), and the result says so.
+The removal is written to the removal record, read-back included, and drawn from it, so
 it can be read again from the NetBox page (a network's recorded removals).
 
 The Remove card has a second choice, **Stop tracking instead…**, which deletes nothing: see

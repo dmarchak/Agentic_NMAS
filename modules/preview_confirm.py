@@ -1690,6 +1690,17 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
     else:
         level, summary = "nothing", (row.get("message") or
                                      f"Nothing Mercury created for {name} was left to delete.")
+    back = row.get("read_back")
+    still = (back or {}).get("still_there") or []
+    unread = (back or {}).get("unreadable") or []
+    if back and (still or unread) and level == "success":
+        level = "partial"
+    if still:
+        summary += (f" Read back, {W.counted(len(still), 'object')} NetBox should no longer "
+                    "hold is still there.")
+    elif unread:
+        summary += (f" {W.counted(len(unread), 'object')} could not be read back, so whether "
+                    "it went is not known.")
     did_not = []
     if failed:
         did_not.append({"target": name, "kind": "refused",
@@ -1697,6 +1708,17 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
                                 "not be read (each reason says which). They may still be in "
                                 "NetBox, and Mercury still records them:",
                         "lines": [f"{_line(o)}: {o.get('reason') or 'no reason'}" for o in failed]})
+    if still:
+        did_not.append({"target": name, "kind": "refused",
+                        "text": "Still in NetBox when read back after the removal (deleted: "
+                                "NetBox accepted the delete; taken: the preview said it would "
+                                "go with one):",
+                        "lines": [f"{_line(o)} ({o.get('as')})" for o in still]})
+    if unread:
+        did_not.append({"target": name, "kind": "refused",
+                        "text": "Not read back, so whether it went is not known:",
+                        "lines": [f"{_line(o)} ({o.get('as')}): {o.get('reason') or 'no reason'}"
+                                  for o in unread]})
     if skipped:
         did_not.append({"target": name, "kind": "skipped",
                         "text": "Left alone: no nmas-managed tag, so treated as a person's:",
@@ -1708,9 +1730,9 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
               "sent": {"lines": [_line(o) for o in deleted], "program_hash": "",
                        "caption": f"{W.counted(len(deleted), 'object')} deleted",
                        "none": "Nothing was deleted from NetBox."},
-              "checks": {"ran": bool(deleted or failed), "ok": not failed,
+              "checks": {"ran": bool(deleted or failed), "ok": not (failed or still or unread),
                          "statements": [f"NetBox accepted {W.counted(len(deleted), 'delete')} and "
-                                        f"refused {len(failed)}"],
+                                        f"refused {len(failed)}"] + _read_back_words(back),
                          "why": "no delete was sent"}}
     rs = record_status or {"ok": True}
     statement = (f"Recorded {row.get('at', '?')} by {row.get('actor') or 'an unrecorded actor'} "
@@ -1723,9 +1745,25 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
         did_not=did_not, nothing_left_out="Nothing: every object Mercury created was removed.",
         record={"commit": "", "tags": [], "baseline": "", "statement": statement,
                 "written": _record_written(record_status)},
-        not_watched=("NetBox cascades a delete through relationships: the preview named "
-                     "what else would go, and nothing re-reads NetBox after the removal."),
+        not_watched=(("NetBox cascades a delete through relationships: it was read again for "
+                      "each object deleted and each the preview said would go with them, by id, "
+                      "so an object taken beyond the relationships Mercury measured is not seen.")
+                     if back else
+                     ("NetBox cascades a delete through relationships: the preview named "
+                      "what else would go, and nothing re-reads NetBox after the removal.")),
         titles={"sent": "What was deleted from NetBox", "checks": "What NetBox answered"})
+
+
+def _read_back_words(back) -> list:
+    """The read-back's statement (C150), both operands: how many were read and how many of them
+    NetBox no longer holds. None for a row recorded before the read-back existed."""
+    if not back:
+        return []
+    return [f"Read back after the removal: {W.counted(back.get('read') or 0, 'object')} "
+            f"({back.get('deleted') or 0} deleted, {back.get('taken') or 0} the preview said "
+            f"would go with them); {back.get('gone') or 0} gone, "
+            f"{len(back.get('still_there') or [])} still there, "
+            f"{len(back.get('unreadable') or [])} not read"]
 
 
 def _writes_gate(allowed) -> dict:

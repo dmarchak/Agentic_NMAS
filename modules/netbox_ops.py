@@ -1248,13 +1248,19 @@ def remove(list_name: str, data: dict, actor: str, where: str = "v2's NetBox pag
         raise Refused({"ok": False, "error": "list_name is required"}, 400)
     if data.get("forget_only"):
         return remove_list_from_netbox(list_name, forget_only=True, actor=actor, only=only)
-    authorize(data, "remove", list_name, actor=actor,
-              recompute=lambda: _removal_plan(remove_list_from_netbox(list_name, dry_run=True,
-                                                                      actor=actor)))
+    previewed = {}
+
+    def recompute():
+        previewed["dry"] = remove_list_from_netbox(list_name, dry_run=True, actor=actor)
+        return _removal_plan(previewed["dry"])
+    authorize(data, "remove", list_name, actor=actor, recompute=recompute)
     try:
+        # The confirmed preview's cascade, so the removal reads back what it said would go
+        # with the deletes as well as the deletes themselves (C150).
         return remove_list_from_netbox(
             list_name, actor=actor,
-            authority=f"{where}'s one-time confirmation of this Remove, by {actor}")
+            authority=f"{where}'s one-time confirmation of this Remove, by {actor}",
+            taken=((previewed.get("dry") or {}).get("cascade") or {}).get("taken") or [])
     except Exception as exc:                          # noqa: BLE001
         log.exception("netbox_ops: removal failed for '%s'", list_name)
         return {"ok": False, "error": str(exc)}

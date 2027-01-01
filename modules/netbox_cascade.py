@@ -146,3 +146,34 @@ def collateral(session, base: str, planned: list, recorded_ids: set) -> dict:
         # got nothing.
         "proven": not unproven,
     }
+
+
+def read_back(session, base: str, deleted: list, taken: list) -> dict:
+    """After a removal, NetBox read again (C150): each object it *deleted* and each one the
+    confirmed preview named as *taken* with them, by id. ``{"read", "deleted", "taken", "gone",
+    "still_there", "unreadable"}``: a 404 is gone, an object answered is still there (a delete
+    NetBox accepted that did not land, or a cascade that did not happen), and a failed read is
+    neither (C130). It reads by id, so a cascade beyond the relationships `CASCADES` measured is
+    not seen by it; the result says so."""
+    from modules.netbox_client import _nb_read_by_id
+
+    seen, gone, still, unreadable = set(), 0, [], []
+    for kind, objs in (("deleted", deleted or []), ("taken", taken or [])):
+        for o in objs:
+            key = (o.get("endpoint"), o.get("id"))
+            if key in seen:
+                continue
+            seen.add(key)
+            state, got = _nb_read_by_id(session, base, o.get("endpoint") or "", o.get("id"))
+            entry = {"endpoint": o.get("endpoint", ""), "id": o.get("id"),
+                     "name": o.get("name", ""), "as": kind}
+            if state == "gone":
+                gone += 1
+            elif state == "ok":
+                still.append(entry)
+            else:
+                unreadable.append(dict(entry, reason=str(got)))
+    return {"read": len(seen), "deleted": len(deleted or []),
+            "taken": len({(o.get("endpoint"), o.get("id")) for o in taken or []}
+                         - {(o.get("endpoint"), o.get("id")) for o in deleted or []}),
+            "gone": gone, "still_there": still, "unreadable": unreadable}

@@ -4487,6 +4487,10 @@ def remove_device_from_netbox(list_name: str, hostname: str,
     # did NOT touch. An empty report here would read as "nothing else exists".
     retained = sorted({e for e in _guard.get_created(list_name)
                        if e not in _PER_DEVICE_ORDER})
+    # C150: what it deleted, read back from NetBox; one still there, or not read, is not complete.
+    from modules import netbox_cascade
+    read_back = None if dry_run else netbox_cascade.read_back(session, base, deleted, [])
+    unlanded = [] if not read_back else read_back["still_there"] + read_back["unreadable"]
 
     log.info("netbox: removed device '%s' from list '%s'%s — %d deleted, "
              "%d skipped", hostname, list_name,
@@ -4494,8 +4498,9 @@ def remove_device_from_netbox(list_name: str, hostname: str,
     return {"ok": True, "device": hostname, "dry_run": dry_run,
             "deleted": deleted, "skipped": skipped, "retained": retained,
             # A delete NetBox refused, with its reason: an outcome, never a
-            # skip (register C8). `complete` is the claim that all landed.
-            "failed": failed, "complete": not failed,
+            # skip (register C8). `complete` is the claim that all landed, read back.
+            "failed": failed, "complete": not failed and not unlanded,
+            "read_back": read_back,
             # Only on the preview: after an apply the objects are gone, and
             # the same query would report no consequence for a delete that
             # had one.
@@ -4507,7 +4512,7 @@ def remove_device_from_netbox(list_name: str, hostname: str,
 
 def remove_list_from_netbox(list_name: str, dry_run: bool = False,
                             forget_only: bool = False, actor: str = "",
-                            authority: str = "", only=None) -> dict:
+                            authority: str = "", only=None, taken=None) -> dict:
     """Remove a device list's objects from NetBox — NMAS-created objects only.
 
     An object is deleted only when **both** are true:
@@ -4530,7 +4535,12 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
             NetBox keeps every object and NMAS stops claiming ownership.
         only: with *forget_only*, the ``[(endpoint, id), ...]`` to forget and
             nothing else (v2's Stop tracking, bound to its preview: C954).
+        taken: on a real removal, what the confirmed preview named as taken with its
+            deletes (its cascade's ``taken``): after the deletes, NetBox is read again for
+            each object deleted and each one named, and the difference is the result's
+            ``read_back`` (C150).
     """
+    from modules import netbox_cascade
     from modules import netbox_guard as _guard
 
     if forget_only:
@@ -4643,6 +4653,9 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
 
     cascade = (_cascade_preview(session, base, deleted, created,
                                 f"list {list_name!r}") if dry_run else None)
+    # C150: what the removal did, read back from NetBox rather than taken from its answers.
+    read_back = (None if dry_run else
+                 netbox_cascade.read_back(session, base, deleted, taken or []))
 
     return {
         "ok": True,
@@ -4663,6 +4676,7 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
         "gone": gone,
         "counts": counts,
         "cascade": cascade,
+        "read_back": read_back,
     }
 
 

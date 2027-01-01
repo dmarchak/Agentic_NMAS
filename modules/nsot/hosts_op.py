@@ -342,8 +342,13 @@ def _undo(network: str, name: str, made: list, actor: str, authority: str) -> st
         for mac_id in made[1:]:
             forget_created(network, "dcim/mac-addresses", mac_id)
         return ""
+    back = got.get("read_back") or {}
+    left = [f"{o['endpoint']} #{o['id']} {o.get('name') or ''}".strip()
+            + (" (not read back)" if o in (back.get("unreadable") or []) else "")
+            for o in (back.get("still_there") or []) + (back.get("unreadable") or [])]
     return (f"part of {name} is still in NetBox (device {device_id}): "
-            f"{got.get('error') or '; '.join(f['name'] for f in got.get('failed') or [])}")[:300]
+            f"{got.get('error') or '; '.join([f['name'] for f in got.get('failed') or []] + left)}"
+            )[:300]
 
 
 # --------------------------------------------------------------------------- the job

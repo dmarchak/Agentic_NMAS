@@ -1240,6 +1240,10 @@ def record_removal(list_name: str, actor: str, result: dict, *,
            # Stop tracking (C954): each entry Mercury's created record dropped, so the
            # record says WHICH objects it no longer tracks, not only that it forgot.
            "forgotten": _objs("forgotten")}
+    if result.get("read_back") is not None:
+        # C150: NetBox read again after the deletes, so the row says what is gone, not only
+        # what NetBox accepted. A row written before it carries none, and is drawn as before.
+        row["read_back"] = result["read_back"]
     try:
         from modules import records_migrate
         # Its file, or the records database once moved (K31).
