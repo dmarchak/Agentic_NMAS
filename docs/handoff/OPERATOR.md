@@ -20,6 +20,21 @@ and the next session unblocks the item and moves the entry to Answered.
 - **Done meanwhile (2027-01-01):** the change lines, which (a) and (b) both include: Recent
   changes draws each change on one line, with a long reason read whole on hover. Only the how
   links wait on your answer.
+- **Answered (2027-01-01 07:36 UTC, relayed): "One per card".** Waiting on your approval of
+  CLAUDE.md's exact lines (lines 314 to 316), which would read:
+
+  > - **The manual covers every screen and operation:** a page per sidebar item and device tab, a How
+  >   it works page per operation naming each step its code declares, a diagram on each in the flow
+  >   of the text, "How does this work?" once per card or panel, in its header, opening the page
+  >   for every operation the card offers (the operator, 2027-01-01: "One per card"; cost: an
+  >   action's explanation is one scroll further, on its card's page; prevents: a screen crowded
+  >   by a link beside every button, C4738), all clicked in a real browser. A v2
+
+  **APPROVED 2027-01-01 10:00 UTC (relayed): "Yes, approve it".** Built at the resume.
+  On approval: the edit with the Edit tool, quoting your words in the commit; then
+  tests/test_manual.py's per-action check becomes per card, and each card's header gets its one
+  link. Checked first against tests/test_claude_md.py's `unenforced()` at the resume (the test
+  lock was held at the stop).
 
 ### c980-legacy-goldens-count
 
