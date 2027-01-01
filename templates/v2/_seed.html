@@ -75,7 +75,7 @@
     <p class="op-note">{{ c.effect }} Bound to seed <span class="mono">{{ c.hash }}</span>: if {{ c.host }}'s saved config or its parse moves before you confirm, nothing is committed.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="seed"
             hx-post="{{ url_for('device_v2.seed_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Seed ' ~ c.host ~ "'s intent") }}</span><span class="op-busy">Parsing the saved config again and committing…</span></button>{{ how('seed', compact=True, op='seeding') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Seed ' ~ c.host ~ "'s intent") }}</span><span class="op-busy">Parsing the saved config again and committing…</span></button></span>
     {%- else %}
     <p class="op-note">Not available: {% for g in c.failing %}{{ g.name }}{% if g.detail %} ({{ g.detail }}){% endif %}{{ '; ' if not loop.last }}{% else %}{{ c.none or 'nothing to seed' }}{% endfor %}.{% if c.held %} This preview reads again when that operation finishes, if the tool runs it.{% endif %} Nothing is queued.</p>
     {%- endif %}
@@ -84,7 +84,7 @@
 {%- elif c.state == 'result' %}
 <section class="op-card op-{{ c.level }}" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">{{ c.host }}'s intent {{ 'seeded' if c.seeded else 'not seeded' }} {{ badge('Committed' if c.seeded else c.words, c.level) }}</h2>
-    <div class="op-hd-actions">{{ how('seed') }}{{ close_button('Close') }}</div></div>
+    <div class="op-hd-actions">{{ how(['seed', 'read-account-rollout', 'deploy']) }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div><p>{{ c.summary }}{% if c.reason %} {{ c.reason[0] | upper }}{{ c.reason[1:] }}.{% endif %}</p>
     {%- if c.seeded %}<p>{{ c.record }} Nothing was sent to {{ c.host }}.</p>{% endif %}</div></div>
   {%- if c.seeded %}
@@ -99,12 +99,12 @@
     {%- for s in c.checks %}{% if s %}<p class="muted small">{{ s[0] | upper }}{{ s[1:] }}.</p>{% endif %}{% endfor %}</div></div>
   <div class="op-part"><h3>What next</h3><div class="op-next">
     {%- if c.adds_account and c.reproduced %}
-    <div><a class="btn" data-op="read-account-rollout" data-next-acts="read_account_rollout" href="{{ url_for('credential_profiles_v2.page', list=c.list, ra_roll=c.host) }}#ra-op">Deploy it and check the account…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }} <span class="small muted">the deploy, then a sign-in as the account before it is saved</span></div>
+    <div><a class="btn" data-op="read-account-rollout" data-next-acts="read_account_rollout" href="{{ url_for('credential_profiles_v2.page', list=c.list, ra_roll=c.host) }}#ra-op">Deploy it and check the account…</a> <span class="small muted">the deploy, then a sign-in as the account before it is saved</span></div>
     {%- endif %}
     <div><a class="btn" data-next-acts="intent_tab" href="{{ url_for('device_v2.device', name=c.host, tab='intent') }}">Open the Configuration tab</a></div>
     {#- C1201: a deploy is offered only when intent reproduces the saved config; blocked, it is greyed with the reason "Still true" gives. #}
     {%- if c.reproduced %}
-    <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
+    <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button></div>
     {%- else %}
     <div><span class="btn" aria-disabled="true" data-deploy-blocked title="Not offered: a deploy to {{ c.host }} stays blocked until each line under Still true is modelled or acknowledged">Plan a deploy…<span class="sr-only"> (not offered: a deploy stays blocked until each line under Still true is modelled or acknowledged)</span></span></div>
     {%- endif %}

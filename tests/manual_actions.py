@@ -47,7 +47,7 @@ def controls(text: str) -> list:
         out.append({"tag": tag, "label": label or _attr(attrs, "aria-label") or " ".join(classes),
                     "op": _attr(attrs, "data-op"),
                     "after": text[close + len(tag) + 3:close + len(tag) + 3 + 200].lstrip(),
-                    "classes": classes})
+                    "classes": classes, "at": m.start()})
     return out
 
 
@@ -67,11 +67,108 @@ def how_pages(text: str) -> list:
     return how_calls(text) + listed
 
 
+#: The templates whose rows are named by their list's one head link, drawn from the rows
+#: themselves (`data_ops` over the drawn list; board how-per-card's C): no row carries its own.
+LIST_HEAD = {"_attention.html"}
+
+
+#: Where a card opens: an op card's section or a card's element.
+_CARD_OPEN = re.compile(r"<(?:section|div|article|details)\b[^>]*class=\"[^\"]*\b(?:card|op-card)\b")
+_MACRO = re.compile(r"\{%-?\s*macro\b.*?\{%-?\s*endmacro\s*-?%\}", re.S)
+
+
+def card_of(text: str, at: int) -> str:
+    """The template text of the card holding position *at*: from the last card opening before
+    it to the next one (or the file's ends)."""
+    opens = [m.start() for m in _CARD_OPEN.finditer(text)]
+    start = max((o for o in opens if o <= at), default=0)
+    end = min((o for o in opens if o > at), default=len(text))
+    return text[start:end]
+
+
+def in_header(text: str, at: int) -> bool:
+    """Whether position *at* is on a card's header line (its actions, where the card's one
+    link follows its last control)."""
+    start = text.rfind("\n", 0, at) + 1
+    end = text.find("\n", at)
+    return bool(_HEADER_LINE.search(text[start:end if end >= 0 else len(text)]))
+
+
+_ANY_HOW = re.compile(r"\{\{\s*how\(")
+_HEADER_LINE = re.compile(r"class=\"[^\"]*\b(?:op-hd-actions|card-head|ie-hd)\b")
+
+
+_BLOCK_TAG = re.compile(r"\{%-?\s*(\w+)([^%]*?)-?%\}")
+_OPENS = {"if", "for", "macro", "call", "filter", "with", "block", "raw"}
+_CLOSES = {"endif", "endfor", "endmacro", "endcall", "endfilter", "endwith", "endblock",
+           "endraw", "endset"}
+
+
+def block_stack(text: str, at: int) -> tuple:
+    """The Jinja blocks open at position *at*, outermost first, each by where it (or its
+    branch: an ``elif`` or ``else`` is a new one) began: a link is drawn whenever a control is
+    when the link's stack is a prefix of the control's."""
+    stack = []
+    for m in _BLOCK_TAG.finditer(text, 0, at):
+        word, rest = m.group(1), m.group(2)
+        if word in _OPENS or (word == "set" and "=" not in rest):
+            stack.append(m.start())
+        elif word in _CLOSES:
+            if stack:
+                stack.pop()
+        elif word in ("elif", "else"):
+            if stack:
+                stack[-1] = m.start()
+    return tuple(stack)
+
+
+def named_when_drawn(text: str, at: int, op: str) -> bool:
+    """Whether a how() link in the card holding position *at* names *op* and is drawn whenever
+    the control at *at* is (C4738: a card's one link kept in one branch of an ``{% if %}``
+    leaves the other branch's control unnamed)."""
+    opens = [m.start() for m in _CARD_OPEN.finditer(text)]
+    start = max((o for o in opens if o <= at), default=0)
+    end = min((o for o in opens if o > at), default=len(text))
+    mine = block_stack(text, at)
+    for m in _ANY_HOW.finditer(text, start, end):
+        call = text[m.start():text.find("}}", m.start()) + 2]
+        if op not in how_pages(call):
+            continue
+        theirs = block_stack(text, m.start())
+        if mine[:len(theirs)] == theirs:
+            return True
+    return False
+
+
+def in_macro(text: str, at: int) -> bool:
+    """Whether position *at* is inside a ``{% macro %}`` definition."""
+    return any(m.start() <= at < m.end() for m in _MACRO.finditer(text))
+
+
 #: The templates drawn "One per card" (the operator, 2027-01-01; C4738; board how-per-card):
 #: no "How does this work?" beside a control; the card's one link, in its header, names every
 #: operation its controls start. The rest still link each control, until each is converted.
 PER_CARD = {
-    "_deploy.html", "_capture.html", "_actions_menu.html",
+    "_deploy.html", "_capture.html", "_actions_menu.html", "_reload.html", "_restore.html",
+    "_template_op.html", "_restore_intent.html", "_ai_classes.html", "_breakglass_check.html",
+    "_breakglass_done.html", "_breakglass_drill.html", "_breakglass_export.html",
+    "_breakglass_record.html", "_code_repo.html", "_console_ztp.html",
+    "_credential_read_account.html", "_declare_drill.html", "_decline.html",
+    "_dhcp_exclusion.html", "_dhcp_lease.html", "_dhcp_reserve.html", "_dhcp_subnet.html",
+    "_diagnose.html", "_drift_check.html", "_fleet_plan.html", "_history_body.html",
+    "_intent_edit.html", "_interfaces.html", "_persist.html", "_planned_restart.html",
+    "_privileged.html", "_profile_op.html", "_rekey.html", "_retire.html", "_retry.html",
+    "_revert.html", "_rotate.html", "_saved_actions_device.html", "_sdn_settings.html",
+    "_seed.html", "_template_bindings.html", "_ai_feedback_detail.html", "_ai_feedback.html",
+    "_assistant_act.html", "_console_servers.html", "_control_strip.html", "_devices.html",
+    "devices.html", "_diag_drift.html", "_display_names.html", "_evidence_pack.html",
+    "_heal_mark.html", "_heal_proposal.html", "_inc_noise.html", "_install_card.html",
+    "_install_platforms.html", "_intent_secrets.html", "_intent_words.html", "netbox.html",
+    "_notify.html", "_notify_relay.html", "_overview.html", "_plan_card.html",
+    "_profile_table.html", "_read_account_coverage.html", "_records_db_card.html",
+    "_sdn_analyse_tools.html", "_sdn_app_publish.html", "_sdn_apps.html", "_sdn_flow_form.html",
+    "_sdn_op.html", "_sdn_snapshots.html", "_settings_ai_troubleshoot.html",
+    "_templates_table.html", "_update.html",
 }
 
 
@@ -595,14 +692,29 @@ def problems(templates: dict) -> list:
         named = set(how_pages(text)) if name in PER_CARD else set()
         for c in controls(text):
             key = (name, c["label"])
-            if c["op"] and name in PER_CARD:
+            if c["op"] and name in LIST_HEAD:
                 if _HOW.match(c["after"]) or _HOW_LIST.match(c["after"]):
-                    bad.append(f"{name}: {c['label']!r} carries its own how() link: one per "
-                               "card, in its header (C4738)")
-                # A loop's variable page is held by its loop's own test (the menu's).
-                if c["op"] not in named and "{{" not in c["op"]:
+                    bad.append(f"{name}: {c['label']!r} carries its own how() link: its list's "
+                               "head names it (C4738)")
+            elif c["op"] and name in PER_CARD:
+                # A card's one link sits in its header, or beside its control where the card
+                # holds no other (C503's pattern: beside its heading or its one button).
+                if (_HOW.match(c["after"]) or _HOW_LIST.match(c["after"])) \
+                        and not in_header(text, c["at"]) \
+                        and len(_ANY_HOW.findall(card_of(text, c["at"]))) > 1:
+                    bad.append(f"{name}: {c['label']!r} carries its own how() link beside "
+                               "another in its card: one per card (C4738)")
+                # A loop's variable page is held by its loop's own test (the menu's); a
+                # macro's button, drawn in the cards that call it, by the template's links.
+                if "{{" in c["op"]:
+                    continue
+                if in_macro(text, c["at"]):
+                    if c["op"] not in named:
+                        bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) is named by "
+                                   "no how() link of the template")
+                elif not named_when_drawn(text, c["at"], c["op"]):
                     bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) is named by no "
-                               "how() link of its card")
+                               "how() link of its card drawn whenever it is")
             elif c["op"]:
                 after = _HOW.match(c["after"])
                 page = (after.group(1) or after.group(2)) if after else ""

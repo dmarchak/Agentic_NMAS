@@ -52,7 +52,7 @@
     <p class="pack-source">Kept with schema {{ pack.schema or 1 }}; this release builds schema {{ schema_now }}. {% if (pack.schema or 1) < 5 %}It holds no other alerts around the onset, the health of the alert's device alone, and Explain names its devices by the network model's ids as it sends it.{% endif %}{% if (pack.schema or 1) < 6 %} It holds no monitoring side (the scrape jobs, the SNMP exporter, the collector's host).{% endif %}{% if (pack.schema or 1) < 8 %} It holds nothing of what its one-hop neighbours logged and recorded around the onset.{% endif %}</p>
     {%- if rebuild.offered %}
     <form class="pack-rebuild" method="post" action="{{ url_for('v2.monitoring_alert_pack_rebuild', pack_id=pack.id) }}" hx-post="{{ url_for('v2.monitoring_alert_pack_rebuild', pack_id=pack.id) }}" hx-target="closest .pack-body" hx-swap="innerHTML">
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="alert-evidence" hx-disabled-elt="this"{{ gate('configure') }} title="Builds this alert's pack again as of its time, from the alert history, and keeps it beside this one; reaches no device"><span class="op-idle">Build again</span><span class="op-busy">Building again…</span></button>{{ how('alert-evidence', 'rebuild', compact=True) }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="alert-evidence" hx-disabled-elt="this"{{ gate('configure') }} title="Builds this alert's pack again as of its time, from the alert history, and keeps it beside this one; reaches no device"><span class="op-idle">Build again</span><span class="op-busy">Building again…</span></button></span>
       <span class="muted small">Build again with this release's evidence: other alerts, two-hop health, the monitoring side, the neighbours' changes, one id per device; the pack kept now stays.</span>
     </form>
     {%- else %}
@@ -66,7 +66,7 @@
       runbook and target taken from the alert (`diagnose_page.entry`); it reads nothing until
       a person runs it there. A pack naming no device of a network offers none, saying why. -#}
   {%- if diagnose and diagnose.device %}
-  <p class="pack-source pack-diagnose"><span class="op-act"><a class="btn btn-small" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=diagnose.device, list=diagnose.list) if diagnose.unreachable else url_for('device_v2.device', name=diagnose.device, list=diagnose.list, op='diagnose', **diagnose.args) }}" title="{{ diagnose.title }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span> <span class="muted small">{{ diagnose.words }}</span></p>
+  <p class="pack-source pack-diagnose"><span class="op-act"><a class="btn btn-small" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=diagnose.device, list=diagnose.list) if diagnose.unreachable else url_for('device_v2.device', name=diagnose.device, list=diagnose.list, op='diagnose', **diagnose.args) }}" title="{{ diagnose.title }}">Diagnose…</a></span> <span class="muted small">{{ diagnose.words }}</span></p>
   {%- elif diagnose %}
   <p class="muted small pack-diagnose">Diagnose… is not offered: {{ diagnose.words }}.</p>
   {%- endif %}
@@ -223,7 +223,7 @@
     {%- endif %}
   </details>
   {%- endfor %}
-  <p class="card-foot">Every line in the pack is masked as every line Mercury shows, and is drawn as text: nothing in it is followed. {{ how('alert-evidence') }}</p>
+  <p class="card-foot">Every line in the pack is masked as every line Mercury shows, and is drawn as text: nothing in it is followed. {{ how(['alert-evidence', 'diagnose']) }}</p>
 </div>
 {%- endif %}
 {%- endfilter %}

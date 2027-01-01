@@ -1014,6 +1014,8 @@ a.att-filt { display: inline-flex; gap: 6px; align-items: baseline; border: 1px 
   color: var(--ink-2); background: var(--surface); }
 a.att-filt b { color: var(--ink); font-weight: 600; }
 a.att-filt:hover { border-color: var(--accent); }
+/* C4738 (board how-per-card's C): the list's one "How do these work?", at the strip's end. */
+.att-filters .att-how { margin-left: auto; align-self: center; font-size: 13px; }
 a.att-filt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a.att-filt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 a.att-filt.on b { color: var(--accent-ink); }

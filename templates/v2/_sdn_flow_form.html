@@ -35,5 +35,5 @@
     <input type="text" name="actions" class="mono" value="drop"></label>
   <p class="faint small">Mercury sets the cookie. Verify checks installation and counters; testing traffic from the hosts is yours (a probe feature is registered for later).</p>
   {%- endif %}
-  <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ 'removal' if f.do in ('remove', 'remove_meter') else ('change' if f.do == 'edit' else 'flow') }}</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-flows', compact=True, op='Preview') }}
+  <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ 'removal' if f.do in ('remove', 'remove_meter') else ('change' if f.do == 'edit' else 'flow') }}</span><span class="op-busy">Reading the switch…</span></button>
 </form>

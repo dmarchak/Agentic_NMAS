@@ -68,7 +68,7 @@
   <label class="small">Type <span class="mono">{{ d.needs_typed }}</span> to confirm <input type="text" name="typed" autocomplete="off" required></label>
   {%- endif %}
   <p class="small faint">Bound to requests <span class="mono" title="{{ d.hash }}">{{ d.short }}</span>: if the switch's table or the requests move before you confirm, nothing is sent.</p>
-  <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Send {{ d.count }} request{{ 's' if d.count != 1 }} to {{ d.connection }}</span><span class="op-busy">Sending…</span></button>{{ how('sdn-flows', compact=True, op='Send') }}
+  <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Send {{ d.count }} request{{ 's' if d.count != 1 }} to {{ d.connection }}</span><span class="op-busy">Sending…</span></button>
 </form>
 {%- elif d.state == 'result' %}
 <div class="sdn-op-hd"><h3>{{ badge(d.outcome_words, d.tone) }}</h3>{% if d.id %} <span class="faint small mono">{{ d.id }}</span>{% endif %}</div>

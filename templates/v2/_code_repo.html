@@ -7,7 +7,7 @@
     top. From modules/coderepo.card. -#}
 {%- set chip = {'ok': ('fetched', 'ok'), 'unfetched': ('not fetched', 'warn'), 'none': ('none set', 'muted'), 'unreadable': ('fetch again', 'danger')}.get(r.registered_state, ('can\'t be read', 'danger')) if r.state != 'unreadable' else ('can\'t be read', 'danger') -%}
 <section class="card set-card set-card-wide code-repo" id="code-repo-card" aria-labelledby="h-code-repo" hx-get="{{ url_for('settings_v2.code_repo_card', list_name=list_name) }}" hx-trigger="nmas:code_repo from:body" hx-swap="outerHTML">
-  <div class="card-head"><h2 id="h-code-repo">Code repository</h2>{{ badge(chip[0], chip[1]) }}<span class="card-head-how">{{ how('code-repository') }}</span></div>
+  <div class="card-head"><h2 id="h-code-repo">Code repository</h2>{{ badge(chip[0], chip[1]) }}<span class="card-head-how">{{ how(['code-repository', 'app-publish']) }}</span></div>
   {%- if refused is defined and refused %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not done:</strong> {{ refused }}.</p></div>
   {%- endif %}
@@ -36,12 +36,12 @@
     <input type="hidden" name="loaded" value="{{ r.loaded }}">
     <label class="set-field"><span class="set-label">Location</span><input type="text" name="location" value="{{ typed.location if typed is defined and typed else r.location }}" placeholder="/srv/code/{{ r.network | lower }}.git or https://…" autocomplete="off" spellcheck="false" maxlength="500"><span class="faint small">A local path (starting /, or file://) or an https:// URL with no user name or password in it</span>{{ setting_desc('code_repository') }}</label>
     <label class="set-field"><span class="set-label">Branch</span><input type="text" name="branch" value="{{ typed.branch if typed is defined and typed else r.branch }}" placeholder="its default branch" autocomplete="off" spellcheck="false" maxlength="100"><span class="faint small">Empty: the repository's default branch</span>{{ setting_desc('code_repository_branch') }}</label>
-    <span class="op-act"><button type="submit" class="btn" data-op="code-repository" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('code-repository', 'the-setting', compact=True, op='setting the code repository') }}</span>
+    <span class="op-act"><button type="submit" class="btn" data-op="code-repository" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
   </form>
   <form class="set-form code-review-form" method="post" action="{{ url_for('settings_v2.code_review_save', list_name=list_name) }}" hx-post="{{ url_for('settings_v2.code_review_save', list_name=list_name) }}" hx-target="#code-repo-card" hx-swap="outerHTML">
     <input type="hidden" name="loaded_review" value="{{ r.review.value }}">
     <label class="set-field"><span class="set-label">Who may publish</span><select name="review"{% if r.review.state != 'ok' %} disabled{% endif %}>{% for value, words in r.review_choices.items() %}<option value="{{ value }}"{% if value == r.review.value %} selected{% endif %}>{{ words }}</option>{% endfor %}</select><span class="faint small">{% if r.review.state != 'ok' %}{{ r.review.error }}{% else %}Mercury resolves no roles yet, so {{ r.network }} says how many people review its code{% endif %}</span>{{ setting_desc('code_review') }}</label>
-    <span class="op-act"><button type="submit" class="btn" data-op="app-publish" hx-disabled-elt="this"{% if r.review.state != 'ok' %} disabled aria-disabled="true" title="{{ r.review.error }}" data-refused="Not available: {{ r.review.error }}"{% else %}{{ gate('configure') }}{% endif %}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('app-publish', 'who-may-publish', compact=True, op='setting who may publish') }}</span>
+    <span class="op-act"><button type="submit" class="btn" data-op="app-publish" hx-disabled-elt="this"{% if r.review.state != 'ok' %} disabled aria-disabled="true" title="{{ r.review.error }}" data-refused="Not available: {{ r.review.error }}"{% else %}{{ gate('configure') }}{% endif %}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
   </form>
   {%- if r.location %}
   <dl class="sdn-kv code-repo-facts">
@@ -56,7 +56,7 @@
   {%- endif %}
   <form class="set-foot code-repo-fetch" method="post" action="{{ url_for('settings_v2.code_repo_fetch', list_name=list_name) }}" hx-post="{{ url_for('settings_v2.code_repo_fetch', list_name=list_name) }}" hx-target="#code-repo-card" hx-swap="outerHTML">
     {%- set why = 'Set a location and save it first' if not r.location else ('The setting can\'t be used: ' ~ r.error if r.state == 'unreadable' else ('Mercury\'s record of fetches can\'t be read' if r.record_state == 'unreadable' else '')) %}
-    <span class="op-act"><button type="submit" class="btn btn-primary" data-op="code-repository" hx-disabled-elt="this"{% if why %} disabled aria-disabled="true" title="{{ why }}" data-refused="Not available: {{ why }}"{% else %} title="Fetches {{ r.branch or 'its default branch' }} into Mercury's copy and registers what is at its newest commit; nothing is written to the repository"{{ gate('configure') }}{% endif %}><span class="op-idle">Fetch now</span><span class="op-busy">Fetching…</span></button>{{ how('code-repository', 'the-fetch', compact=True, op='fetching the code repository') }}</span>
+    <span class="op-act"><button type="submit" class="btn btn-primary" data-op="code-repository" hx-disabled-elt="this"{% if why %} disabled aria-disabled="true" title="{{ why }}" data-refused="Not available: {{ why }}"{% else %} title="Fetches {{ r.branch or 'its default branch' }} into Mercury's copy and registers what is at its newest commit; nothing is written to the repository"{{ gate('configure') }}{% endif %}><span class="op-idle">Fetch now</span><span class="op-busy">Fetching…</span></button></span>
     <span class="muted small">Fetches into Mercury's copy and registers what is at the newest commit; nothing is written to the repository (bound {{ r.timeout }} s).</span>
   </form>
 </section>

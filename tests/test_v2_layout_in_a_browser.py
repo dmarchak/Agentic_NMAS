@@ -1434,6 +1434,10 @@ document.querySelectorAll('a.how-link').forEach(function(a){
   // card, not a control.
   var head=a.closest('.op-hd, .card-head, .ie-hd');
   if (!p && head && head.querySelector('h1, h2, h3')) return;
+  // A list's head (`.how-head`, Needs attention's filter strip; C4738, board how-per-card's
+  // C): its one link names the operations the rows below it offer, beside no one control.
+  var listHead=a.closest('.how-head');
+  if (!p && listHead && listHead.children.length === 1) return;
   if (!p) out.push(words+' ('+slug+'): no control is drawn before it');
   else if (p.matches('a.how-link, a.info-link')) out.push(words+' ('+slug+'): a second help '
     + 'link beside the same control, after '+((p.getAttribute('aria-label')||p.textContent||'').trim()));
@@ -1490,6 +1494,34 @@ C503_KNOWN_GAPS = ()
 C503_GAPS_CEILING = 0
 
 
+#: C4738 (the operator, 2027-01-01: "One per card"): every drawn control that starts an
+#: operation (`data-op`) has a help link naming its page in its own card, menu or an enclosing
+#: card, whether that link sits beside it (a template not yet converted) or in its card's
+#: header (one converted). A link moved into another card leaves its control unnamed.
+#: Returns one line per control that breaks it, and the number read.
+HELP_NAMES_JS = """
+var out=[], n=0;
+function shown(e){ return e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }
+function pages(a){ return (a.getAttribute('data-manual')||'').split('#')[0].split(','); }
+document.querySelectorAll('button[data-op], a[data-op], input[data-op]').forEach(function(c){
+  var op=c.getAttribute('data-op');
+  if (!op || !shown(c)) return;
+  n++;
+  // Its card, menu or an enclosing card; the page itself only for a control in none.
+  function names(scope){ return Array.from(scope.querySelectorAll('a.how-link, a.info-link'))
+    .some(function(a){ return pages(a).indexOf(op) >= 0; }); }
+  var box=c.closest('[role=menu], .op-card, .card'), named=box ? false : names(document.body);
+  while (!named && box) {
+    named=names(box);
+    box=box.parentElement && box.parentElement.closest('[role=menu], .op-card, .card');
+  }
+  if (!named) out.push(c.tagName.toLowerCase()+' "'+(c.textContent||'').trim().replace(/\\s+/g, ' ')
+    .slice(0, 30)+'" (data-op='+op+'): no help link in its card names its page');
+});
+return [out, n];
+"""
+
+
 def measure_help_links(b, page_label):
     """``(problems, links)`` for the page *b* shows, every <details> open: each drawn help link
     beside its control (C505) and the words once per context (C503), less its known gaps."""
@@ -1497,7 +1529,8 @@ def measure_help_links(b, page_label):
     got, n = b.js(HELP_BESIDE_JS)
     ctx, _contexts = b.js(HELP_CONTEXT_JS)
     ctx = [p for p in ctx if not any(g in p for g in C503_KNOWN_GAPS)]
-    return [f"{page_label}: {p}" for p in got + ctx], n
+    unnamed, _controls = b.js(HELP_NAMES_JS)
+    return [f"{page_label}: {p}" for p in got + ctx + unnamed], n
 
 
 def test_the_known_gaps_only_shrink():

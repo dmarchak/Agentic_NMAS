@@ -31,7 +31,7 @@
       {%- for l in t.levels %}
       <span class="op-act"><button type="submit" name="level" value="{{ l.key }}" class="seg-btn{% if t.level == l.key %} on{% endif %}" aria-pressed="{{ 'true' if t.level == l.key else 'false' }}" data-op="settings-ai" hx-disabled-elt="this"{{ gate('configure') }} title="AI troubleshooting: {{ l.words }}, {{ l.says }}"><span class="op-idle">{{ l.words }}</span><span class="op-busy">Setting {{ l.words }}…</span></button></span>
       {%- endfor %}
-    </div>{{ how('settings-ai', 'ai-troubleshooting', compact=True, op="AI troubleshooting's mode") }}
+    </div>{{ how(['settings-ai', 'ai-background'], compact=True) }}
   </form>
   <p class="small ai-ts-says" data-level="{{ t.level }}"><strong>{{ t.level_words }}:</strong> {{ t.says }}{% if t.source == 'installation' and t.level != 'automatic' %} <span class="set-origin">(the installation's default, the AI troubleshooting card above; {{ t.network }} has no mode of its own)</span>{% elif t.source == 'network' %} <span class="set-origin">({{ t.network }}'s own)</span>{% endif %}.</p>
   {%- if t.level == 'unknown' and t.error %}<p class="small warn-text">{{ t.error }}</p>{% endif %}
@@ -70,7 +70,7 @@
     </div>
     <p class="small ai-ts-ack" data-ack="{{ 'ready' if not lm.ready else 'not' }}">{% if lm.ack_by %}Acknowledged by {{ lm.ack_by | people }} {{ stamp(lm.ack_at) }} (the limits and the cost per call; estimate <span class="mono">{{ lm.ack_digest[:8] }}</span> as shown){% if lm.ready %}: {{ lm.ready }}{% else %}: it holds until a limit changes or the cost per call passes 1.5 times the acknowledged; Automatic may be turned on{% endif %}.{% else %}Not acknowledged yet: Automatic is refused until these limits and their estimate are.{% endif %}</p>
     <label class="ai-accept"><input type="checkbox" name="accept" value="on"> I have read the estimate</label>
-    <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings-ai" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save limits</span><span class="op-busy">Saving the limits…</span></button>{{ how('settings-ai', 'ai-troubleshooting', compact=True, op="saving AI troubleshooting's limits") }}</span>
+    <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings-ai" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save limits</span><span class="op-busy">Saving the limits…</span></button></span>
   </form>
   {%- endif %}
   {#- For audit (the operator's item 3): Settings › AI's own Turn on… form, in full, opened in
@@ -79,7 +79,7 @@
   {%- if open_on and open_on.feature == 'fixit_auto' %}
   {%- with o = open_on %}{% include "v2/_settings_ai_audit.html" %}{% endwith %}
   {%- elif t.level != 'automatic' %}
-  <div class="ai-ts-audit" id="bg-fixit_auto"><span class="op-act"><a class="small" data-op="ai-background" href="{{ t.audit_href }}" hx-get="{{ t.audit_href }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the full list in place: nothing is turned on until you accept it there">What would Automatic start, and why…</a>{{ how('ai-background', 'turn-on', compact=True, op='the full list Automatic would start on') }}</span></div>
+  <div class="ai-ts-audit" id="bg-fixit_auto"><span class="op-act"><a class="small" data-op="ai-background" href="{{ t.audit_href }}" hx-get="{{ t.audit_href }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the full list in place: nothing is turned on until you accept it there">What would Automatic start, and why…</a></span></div>
   {%- endif %}
   {%- endif %}
 </div>

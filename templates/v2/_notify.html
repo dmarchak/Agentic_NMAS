@@ -23,7 +23,7 @@
 
   <section class="card set-card ntf-card" id="ntf-webhooks" aria-labelledby="h-ntf-webhooks">
     <div class="card-head"><h2 id="h-ntf-webhooks">Webhooks</h2>
-      <span class="op-act"><a class="btn btn-small" data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_add_form') }}" hx-target="#notify-tab" hx-swap="outerHTML" title="Opens the webhook's fields: nothing is added until you press Add">Add a webhook…</a>{{ how('settings', 'notifications', compact=True, op='adding a webhook') }}</span></div>
+      <span class="op-act"><a class="btn btn-small" data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_add_form') }}" hx-target="#notify-tab" hx-swap="outerHTML" title="Opens the webhook's fields: nothing is added until you press Add">Add a webhook…</a>{{ how(['settings', 'notifications'], compact=True) }}</span></div>
     {{ said('webhooks') }}
     {%- if o.what == 'webhook_new' %}
     <form class="ntf-add" data-holds-live="1" method="post" action="{{ url_for('notify_v2.webhook_add') }}" hx-post="{{ url_for('notify_v2.webhook_add') }}" hx-target="#notify-tab" hx-swap="outerHTML">
@@ -33,7 +33,7 @@
       <label class="heal-field">URL<input type="text" name="url" class="mono" value="{{ o.url or '' }}" autocomplete="off" placeholder="https://hooks.example.com/…"><span class="set-origin">https, or http only to this host's loopback; IPv4 or IPv6 (bracketed). Drawn afterwards as its scheme and host only.</span></label>
       <label class="heal-field">Format<select name="format">{% for key, words in n.formats %}<option value="{{ key }}"{% if key not in n.built_formats %} disabled{% endif %}>{{ words }}{% if key not in n.built_formats %} (later){% endif %}</option>{% endfor %}</select></label>
       <label class="heal-field">Signing secret<input type="password" name="secret" autocomplete="new-password" minlength="{{ n.secret_min }}"><span class="set-origin">At least {{ n.secret_min }} characters, typed once: stored encrypted and never shown. The receiver checks an HMAC-SHA256 signature over the timestamp and body with it.</span></label>
-      <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add and send a code</span><span class="op-busy">Adding…</span></button>{{ how('settings', 'notifications', compact=True, op='adding a webhook') }}</span>
+      <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add and send a code</span><span class="op-busy">Adding…</span></button></span>
         <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Cancel</a></div>
       {%- else %}
       <p class="small muted">A webhook belongs to a team: add a team under Teams first.</p>
@@ -49,9 +49,9 @@
           <td>{{ d.format_words }} ·</td>
           <td><span class="muted">last:</span> <span class="{{ {'ok': 'ntf-ok', 'danger': 'ntf-bad'}.get(d.last_words.kind, 'muted') }}">{{ d.last_words.words | times }}{% if d.last_words.error %}: {{ d.last_words.error }}{% endif %}</span></td>
           <td class="set-row-acts">
-            <span class="op-act"><button type="button" class="btn btn-small" data-op="notifications" hx-post="{{ url_for('notify_v2.dest_test', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Test send</span><span class="op-busy">Sending…</span></button>{{ how('notifications', 'destinations', compact=True, op='a test send') }}</span>
-            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_edit_form', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Edit…</a>{{ how('settings', 'notifications', compact=True, op='editing a webhook') }}</span>
-            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a>{{ how('settings', 'notifications', compact=True, op='removing a destination') }}</span></td></tr>
+            <span class="op-act"><button type="button" class="btn btn-small" data-op="notifications" hx-post="{{ url_for('notify_v2.dest_test', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Test send</span><span class="op-busy">Sending…</span></button></span>
+            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_edit_form', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Edit…</a></span>
+            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a></span></td></tr>
         {%- if answer and answer.where == 'dest:' ~ d.id %}<tr data-key="ntf-said-{{ d.id }}"><td colspan="4">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
         {%- if o.what == 'webhook_edit' and o.dest == d.id %}
         <tr data-key="ntf-edit-{{ d.id }}"><td colspan="4">
@@ -59,7 +59,7 @@
             <label class="heal-field">Name<input type="text" name="name" value="{{ d.name or '' }}" autocomplete="off"></label>
             <label class="heal-field">URL<input type="text" name="url" class="mono" value="" autocomplete="off" placeholder="leave empty to keep it"><span class="set-origin">Kept unless you type a new one; a new URL is a new receiver, off until its code is typed back.</span></label>
             <label class="heal-field">Signing secret<input type="password" name="secret" autocomplete="new-password" placeholder="{{ 'set: type to replace' if d.secret_set else 'not set: type to set' }}"></label>
-            <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('settings', 'notifications', compact=True, op='editing a webhook') }}</span>
+            <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
               <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Cancel</a></div>
           </form></td></tr>
         {%- endif %}
@@ -80,7 +80,7 @@
     {%- if o.what == 'team_new' %}
     <form class="ntf-inline" data-holds-live="1" method="post" action="{{ url_for('notify_v2.team_add') }}" hx-post="{{ url_for('notify_v2.team_add') }}" hx-target="#notify-tab" hx-swap="outerHTML">
       <label class="sr-only" for="ntf-team-name">The team's name</label><input id="ntf-team-name" class="ntf-input" type="text" name="name" value="{{ o.name or '' }}" placeholder="Default on-call" autocomplete="off" required>
-      <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add the team</span><span class="op-busy">Adding…</span></button>{{ how('settings', 'notifications', compact=True, op='adding a team') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add the team</span><span class="op-busy">Adding…</span></button></span>
       <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Cancel</a>
     </form>
     {%- endif %}
@@ -99,21 +99,21 @@
           <td class="set-row-acts"{% if o.what == 'remove' and o.dest == d.id %} data-holds-live="1"{% endif %}>
             {%- if o.what == 'remove' and o.dest == d.id %}
             <span class="small">Remove <span data-address="destination">{{ d.label }}</span>? It receives nothing{% if d.channel == 'webhook' %} and its signing secret is erased{% endif %}; its delivery log rows stay in History.</span>
-            <span class="op-act"><button type="button" class="btn btn-small btn-danger" data-op="settings" hx-post="{{ url_for('notify_v2.dest_remove', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove</span><span class="op-busy">Removing…</span></button>{{ how('settings', 'notifications', compact=True, op='removing a destination') }}</span>
+            <span class="op-act"><button type="button" class="btn btn-small btn-danger" data-op="settings" hx-post="{{ url_for('notify_v2.dest_remove', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove</span><span class="op-busy">Removing…</span></button></span>
             <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Keep it</a>
             {%- else %}
             {%- if not d.verified_at %}
             <form class="ntf-inline" method="post" action="{{ url_for('notify_v2.code_verify', team=t.id, dest=d.id) }}" hx-post="{{ url_for('notify_v2.code_verify', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">
               {%- if d.code_waiting %}
               <input type="text" name="code" class="ntf-code" placeholder="code" size="7" inputmode="numeric" autocomplete="one-time-code" data-address="destination" aria-label="Verification code for {{ d.label }}">
-              <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Verify</span><span class="op-busy">Checking…</span></button>{{ how('settings', 'notifications', compact=True, op='verifying a destination') }}</span>
+              <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Verify</span><span class="op-busy">Checking…</span></button></span>
               {%- endif %}
-              <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" hx-post="{{ url_for('notify_v2.code_send', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Send again' if d.code_waiting else 'Send a code' }}</span><span class="op-busy">Sending…</span></button>{{ how('settings', 'notifications', compact=True, op='sending a code') }}</span>
+              <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" hx-post="{{ url_for('notify_v2.code_send', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Send again' if d.code_waiting else 'Send a code' }}</span><span class="op-busy">Sending…</span></button></span>
             </form>
             {%- else %}
-            <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" hx-post="{{ url_for('notify_v2.dest_enabled', team=t.id, dest=d.id) }}" hx-vals='{"on": "{{ '' if d.enabled else 'on' }}"}' hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Turn off' if d.enabled else 'Turn on' }}</span><span class="op-busy">{{ 'Turning off…' if d.enabled else 'Turning on…' }}</span></button>{{ how('settings', 'notifications', compact=True, op='turning a destination off or on') }}</span>
+            <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" hx-post="{{ url_for('notify_v2.dest_enabled', team=t.id, dest=d.id) }}" hx-vals='{"on": "{{ '' if d.enabled else 'on' }}"}' hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Turn off' if d.enabled else 'Turn on' }}</span><span class="op-busy">{{ 'Turning off…' if d.enabled else 'Turning on…' }}</span></button></span>
             {%- endif %}
-            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a>{{ how('settings', 'notifications', compact=True, op='removing a destination') }}</span>
+            <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a></span>
             {%- endif %}</td></tr>
         {%- if answer and answer.where == 'dest:' ~ d.id and d.channel == 'email' %}<tr data-key="dest-said-{{ d.id }}"><td colspan="3">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
         {%- endfor %}
@@ -121,7 +121,7 @@
       {%- else %}<p class="small muted">No address or webhook yet.</p>{% endif %}
       <form class="ntf-inline" method="post" action="{{ url_for('notify_v2.email_add', team=t.id) }}" hx-post="{{ url_for('notify_v2.email_add', team=t.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">
         <label class="sr-only" for="ntf-add-{{ t.id }}">Add an address to {{ t.name }}</label><input id="ntf-add-{{ t.id }}" class="ntf-input" type="text" name="address" value="{{ typed if answer and answer.where == 'team:' ~ t.id and typed else '' }}" placeholder="add an address" autocomplete="off">
-        <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add and send a code</span><span class="op-busy">Adding…</span></button>{{ how('settings', 'notifications', compact=True, op='adding an address') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add and send a code</span><span class="op-busy">Adding…</span></button></span>
       </form>
       <p class="small"><span class="muted">Told about:</span> {% if t.told_about %}{% for net in t.told_about %}<a href="{{ url_for('settings_v2.network', list_name=net, tab='heal') }}">{{ net }}</a>{{ ', ' if not loop.last }}{% endfor %} (from each one's Self-healing tab){% else %}no network yet: choose it on a network's Self-healing tab{% endif %}</p>
     </div>

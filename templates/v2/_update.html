@@ -110,7 +110,7 @@
         action, and the two are never drawn together. -#}
     <span class="op-act" x-show="waiting" x-cloak><button type="button" class="btn" id="update-stop-waiting" x-show="waiting" x-cloak data-op="update"
             hx-post="{{ url_for('update.apply') }}" hx-target="#update-panel" hx-swap="outerHTML"
-            hx-vals='{{ {"hash": p.hash, "when": "stop"} | tojson }}' hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Stop waiting</span><span class="op-busy">Stopping…</span></button>{{ how('update', 'update-when-ci-passes') }}</span>
+            hx-vals='{{ {"hash": p.hash, "when": "stop"} | tojson }}' hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Stop waiting</span><span class="op-busy">Stopping…</span></button></span>
     <div class="notice notice-danger" x-show="refused" x-cloak role="alert"><p x-text="refusal">{{ refusal }}</p></div>
     {#- THE stepper (run_stepper), its steps drawn waiting; the script sets each step's state
         from the updater's record, the app being down for part of it (nmas_update.js). -#}
@@ -174,7 +174,7 @@
           trailer, drawn verbatim). -#}
       <form class="update-step-done" hx-post="{{ url_for('update.step_done') }}" hx-target="#update-panel" hx-swap="outerHTML">
         <input type="hidden" name="sha" value="{{ s.sha }}"><input type="hidden" name="step" value="{{ s.step }}">
-        <span class="op-act"><button type="submit" class="btn btn-small" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">It is done</span><span class="op-busy">Recording…</span></button>{{ how('update', 'the-preview', compact=True, op='a host step') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">It is done</span><span class="op-busy">Recording…</span></button></span>
       </form>
       {%- endif %}
       {#- The operator, 2026-11-11: a step a person decides is not to be done is DECLINED with a
@@ -187,7 +187,7 @@
         <input type="hidden" name="sha" value="{{ s.sha }}"><input type="hidden" name="step" value="{{ s.step }}">
         <label for="decline-{{ s.id }}">Why it is not to be done (recorded with your name, kept by History)</label>
         <input id="decline-{{ s.id }}" name="why" type="text" autocomplete="off" placeholder="At least three words: why this step is not to be done">
-        <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Decline the step</span><span class="op-busy">Declining…</span></button>{{ how('update', 'declining-a-host-step', compact=True, op='declining a host step') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Decline the step</span><span class="op-busy">Declining…</span></button></span>
       </form>
       </details></li>{% endfor %}
   </ul>

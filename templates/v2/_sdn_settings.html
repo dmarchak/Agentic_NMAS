@@ -44,7 +44,7 @@
         {%- for s in st.stages %}<option value="{{ s }}"{% if s == st.stage %} selected{% endif %}>{{ s }}</option>{% endfor %}
       </select></label>
       <label class="small">Reason <input type="text" name="reason" required autocomplete="off"></label>
-      <span class="op-act"><button type="submit" class="btn" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('settings', 'sdn-controllers', compact=True, op="setting the network's stage") }}</span>
+      <span class="op-act"><button type="submit" class="btn" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
     </form>
   </div>
 
@@ -58,7 +58,7 @@
   <div class="sdn-conn sdn-removing" id="sdn-row-{{ loop.index }}">
     <p><strong>Remove {{ c.name }} from {{ k.network }}?</strong> Mercury stops reading it, and its stored credential is erased. Kept: the flow-intent records naming it (a history). Nothing on the controller or its switches changes.</p>
     <form class="sdn-acts" method="post" action="{{ url_for('settings_v2.sdn_remove', list_name=list_name, name=c.name) }}" hx-post="{{ url_for('settings_v2.sdn_remove', list_name=list_name, name=c.name) }}" hx-target="#sdn-card" hx-swap="outerHTML">
-      <span class="op-act"><button type="submit" class="btn btn-danger" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove {{ c.name }}</span><span class="op-busy">Removing…</span></button>{{ how('settings', 'sdn-controllers', compact=True, op='removing a controller') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-danger" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove {{ c.name }}</span><span class="op-busy">Removing…</span></button></span>
       <a class="btn" href="{{ url_for('settings_v2.sdn_card', list_name=list_name) }}" hx-get="{{ url_for('settings_v2.sdn_card', list_name=list_name) }}" hx-target="#sdn-card" hx-swap="outerHTML">Cancel</a>
     </form>
   </div>
@@ -68,9 +68,9 @@
       <span class="muted">{{ c.driver }} · <span class="mono">{{ c.northbound }}</span> · {{ c.cred_words }} · {{ c.tls }}</span>
       <span class="sdn-answer" id="sdn-a-{{ loop.index }}" role="status"></span></div>
     <span class="sdn-acts">
-      <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('settings_v2.sdn_saved_test', list_name=list_name, name=c.name) }}" hx-target="#sdn-a-{{ loop.index }}" hx-swap="innerHTML" hx-disabled-elt="this" title="Asks the controller now, with what is saved; changes nothing"{{ gate('configure') }}><span class="op-idle">Test connection</span><span class="op-busy">Testing…</span></button>{{ how('settings', 'sdn-controllers', compact=True, op='testing a controller') }}</span>
-      <span class="op-act"><a class="btn" data-op="settings" href="{{ url_for('settings_v2.sdn_edit', list_name=list_name, name=c.name) }}" hx-get="{{ url_for('settings_v2.sdn_edit', list_name=list_name, name=c.name) }}" hx-target="#sdn-card" hx-swap="outerHTML">Edit</a>{{ how('settings', 'sdn-controllers', compact=True, op='editing a controller') }}</span>
-      <span class="op-act"><a class="btn" data-op="settings" href="{{ url_for('settings_v2.sdn_remove_card', list_name=list_name, name=c.name) }}" hx-get="{{ url_for('settings_v2.sdn_remove_card', list_name=list_name, name=c.name) }}" hx-target="#sdn-card" hx-swap="outerHTML" title="Says what removing it does first: nothing is removed until you confirm">Remove…</a>{{ how('settings', 'sdn-controllers', compact=True, op='removing a controller') }}</span>
+      <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('settings_v2.sdn_saved_test', list_name=list_name, name=c.name) }}" hx-target="#sdn-a-{{ loop.index }}" hx-swap="innerHTML" hx-disabled-elt="this" title="Asks the controller now, with what is saved; changes nothing"{{ gate('configure') }}><span class="op-idle">Test connection</span><span class="op-busy">Testing…</span></button></span>
+      <span class="op-act"><a class="btn" data-op="settings" href="{{ url_for('settings_v2.sdn_edit', list_name=list_name, name=c.name) }}" hx-get="{{ url_for('settings_v2.sdn_edit', list_name=list_name, name=c.name) }}" hx-target="#sdn-card" hx-swap="outerHTML">Edit</a></span>
+      <span class="op-act"><a class="btn" data-op="settings" href="{{ url_for('settings_v2.sdn_remove_card', list_name=list_name, name=c.name) }}" hx-get="{{ url_for('settings_v2.sdn_remove_card', list_name=list_name, name=c.name) }}" hx-target="#sdn-card" hx-swap="outerHTML" title="Says what removing it does first: nothing is removed until you confirm">Remove…</a></span>
     </span>
   </div>
   {%- endif %}
@@ -99,8 +99,8 @@
         <div class="sdn-f"><label for="sdn-cookies">The controller application's own cookies</label><input id="sdn-cookies" name="own_cookies" type="text" class="mono" value="{{ f.own_cookies }}" autocomplete="off"><span class="sdn-hint">Flows with these cookies are the controller's own; any other cookie not Mercury's is unauthorised.</span></div>
       </div>
       <div class="sdn-foot">
-        <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('settings_v2.sdn_test', list_name=list_name) }}" hx-target="#sdn-test-answer" hx-swap="innerHTML" hx-disabled-elt="this" title="Reads the controller with what is typed; saves nothing"{{ gate('configure') }}><span class="op-idle">Test connection</span><span class="op-busy">Testing…</span></button>{{ how('settings', 'sdn-controllers', compact=True, op='Test connection') }}</span>
-        <span class="op-act"><button type="submit" class="btn btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('settings', 'sdn-controllers', compact=True, op='saving a controller') }}</span>
+        <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('settings_v2.sdn_test', list_name=list_name) }}" hx-target="#sdn-test-answer" hx-swap="innerHTML" hx-disabled-elt="this" title="Reads the controller with what is typed; saves nothing"{{ gate('configure') }}><span class="op-idle">Test connection</span><span class="op-busy">Testing…</span></button></span>
+        <span class="op-act"><button type="submit" class="btn btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
         {%- if k.editing %}<a class="btn" href="{{ url_for('settings_v2.sdn_card', list_name=list_name) }}" hx-get="{{ url_for('settings_v2.sdn_card', list_name=list_name) }}" hx-target="#sdn-card" hx-swap="outerHTML">Cancel</a>{% endif %}
       </div>
       <div class="sdn-slot" id="sdn-test-answer"></div>

@@ -18,7 +18,8 @@ tests/test_rekey_v2.py's pages (`TestTheConfirm`, the held-device and no-key cas
 Compared 2026-12-31.
 Templates compared: templates/v2/_rekey.html
 Compared again 2026-12-31 (C4727): at a phone's width the card's keys stack, each under its label (`op-keys` on the key list, stacked under 700 px), and an op card's paragraph breaks a word longer than its part (`overflow-wrap: anywhere` on `.op-part p`), so the summary's fingerprints wrap inside the card; the phone's two regions are now the same as board D, shot again (`rekey-phone-page-390`) and held by tests/test_rekey_phone.py. Nothing else in the card moved. Templates sha256 before: `7abff54af3af2815daa6ef60058042ebd900dee853ba212b393728c4adb05093`.
-Templates sha256: `77bfbd28090fc83d12acce7b5c60e8ecb00463569a3d10027c87c5b391803398`
+Compared again 2027-01-01 (C4738, the operator's "One per card"; board how-per-card, self-signed): the second slice converts the operation cards and settings cards this screen draws (42 templates, among them `_reload.html`, `_restore.html`, `_rotate.html`, `_seed.html`, `_revert.html`, `_persist.html`, `_privileged.html`, the break-glass, DHCP and update-step cards). The "How does this work?" beside each button is gone, and each card keeps its one header link. Where the card offers more than one operation, that link names all of them (opened, the side panel lists them). A **deviation** from the boards these screens were built to; each region is otherwise as it was (log: Board how-per-card, one link per card). Compared by the templates' diff and tests/test_manual.py's per-card rule, not by new shots. Templates sha256 before: `77bfbd28090fc83d12acce7b5c60e8ecb00463569a3d10027c87c5b391803398`.
+Templates sha256: `45a306c5cdb3a15766828ba1875167ad473d96b17580b7b84e1e360aac7e5f87`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

@@ -138,6 +138,16 @@ def attention_sentence(a) -> dict:
     return attention.sentence(a or {})
 
 
+_DATA_OP = re.compile(r'\bdata-op="([a-z0-9-]+)"')
+
+
+@bp.app_template_filter("data_ops")
+def data_ops(html) -> list:
+    """The operations a drawn block's controls start (each `data-op`, once, in order): a list's
+    one "How do these work?" names what its rows offer now (C4738, board how-per-card's C)."""
+    return list(dict.fromkeys(_DATA_OP.findall(str(html or ""))))
+
+
 @bp.app_template_filter("series")
 def series(names, most=None) -> str:
     """Names joined for a sentence ("a, b and c"), from the one helper, `words.series`."""

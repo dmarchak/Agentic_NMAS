@@ -39,7 +39,7 @@
       <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="device" value="{{ c.host }}"><input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="window" value="{{ w.id }}">
       <div class="sc-filters">
       <label class="sc-f">Why end it<input type="text" name="why" id="pr-end-why" maxlength="200" autocomplete="off" value="{{ c.end_why or '' }}"{{ invalid(e, 'end_why', 'pr-end-why') }}>{{ refused(e, 'end_why', 'pr-end-why') }}</label>
-      <p class="op-act"><button type="submit" class="btn" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">End the window now</span><span class="op-busy">Ending the window…</span></button>{{ how('planned-restart', section='end', compact=True, op='ending a planned window') }}</p>
+      <p class="op-act"><button type="submit" class="btn" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">End the window now</span><span class="op-busy">Ending the window…</span></button></p>
       </div>
     </form>
     {%- endif %}
@@ -54,7 +54,7 @@
         <div><dt><label for="pr-why">Why</label></dt><dd><input type="text" name="why" id="pr-why" maxlength="200" autocomplete="off" value="{{ c.why }}" placeholder="power supply swap"{{ invalid(g, 'why', 'pr-why') }}>{{ refused(g, 'why', 'pr-why') }}</dd></div>
         <div><dt>New host keys</dt><dd><label class="pr-check"><input type="checkbox" name="new_host_keys" value="1"{{ ' checked' if c.new_host_keys }}> {{ c.host }} comes back with new SSH host keys (rebuilt from fresh disks): keep the first new key met inside the window instead of refusing it</label></dd></div>
       </dl>
-      <p class="op-act"><button type="submit" class="btn btn-primary" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Declare the window</span><span class="op-busy">Declaring…</span></button>{{ how('planned-restart', compact=True, op='a planned restart') }}</p>
+      <p class="op-act"><button type="submit" class="btn btn-primary" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Declare the window</span><span class="op-busy">Declaring…</span></button></p>
     </form>
     {%- endif %}
   </div></div>

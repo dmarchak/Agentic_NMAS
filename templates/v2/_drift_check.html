@@ -18,7 +18,7 @@
     {%- if not g %}
     <form hx-post="{{ url_for('device_v2.drift_check_now', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
       <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
-      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="drift-check" hx-disabled-elt="this"><span class="op-idle">Check drift now</span><span class="op-busy">Reading {{ c.host }}…</span></button>{{ how('drift-check', 'one-device', compact=True, op='Check drift now') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="drift-check" hx-disabled-elt="this"><span class="op-idle">Check drift now</span><span class="op-busy">Reading {{ c.host }}…</span></button></span>
     </form>
     {%- elif g.state == 'clean' %}
     <p class="notice notice-ok">{{ icon('check', 16) }}<span>{{ c.host }} is at its saved config: its running configuration, read {{ stamp(g.at) }}, differs in no line.</span></p>

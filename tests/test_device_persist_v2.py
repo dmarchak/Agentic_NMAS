@@ -57,7 +57,11 @@ class TestTheMenu:
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         row = menu[menu.index('data-op="persist"') - 200:menu.index('data-op="persist"') + 1500]
         assert 'hx-get="/v2/device/r2/persist?back=overview&amp;list=Lab"' in row
-        assert 'aria-label="How does persist work?"' in row
+        # Premise corrected (C4738, "One per card"; board how-per-card's D): the row carries
+        # no (i); the menu's one link, at its foot, names persist among its pages.
+        foot = menu[menu.index('class="menu-foot"'):]
+        assert re.search(r'data-manual="[^"]*\bpersist\b', foot)
+        assert "how-link" not in row.split('class="menu-foot"', 1)[0]
         # The row pressed (C2364): it opens the persist card in place.
         card = lab["client"].get("/v2/device/r2/persist?back=overview&list=Lab")
         assert card.status_code == 200 and 'id="device-op"' in card.get_data(as_text=True)

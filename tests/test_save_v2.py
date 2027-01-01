@@ -456,7 +456,11 @@ class TestTheNoGoldenScope:
         row = bar[bar.rindex('<div class="menu-row">', 0, at):]
         row = row[:row.index("</div>")]
         assert 'data-op="save"' in row and "Save the devices of Lab with no saved config…" in row, row
-        assert 'aria-label="How does Save work?"' in row, row
+        # Premise corrected (C4738, "One per card"; board how-per-card's D): the row carries
+        # no (i); the menu's one link, at its foot, names save.
+        assert "how-link" not in row, row
+        foot = bar[bar.index('class="menu-foot"'):]
+        assert re.search(r'data-manual="[^"]*\bsave\b', foot), foot[:400]
 
 
 class TestTheRepeatedBaseline:

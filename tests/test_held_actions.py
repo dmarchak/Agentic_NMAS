@@ -77,10 +77,16 @@ def menu(c):
 def row_of(html, label):
     """The menu row drawing *label*: its markup; or, for the two everyday actions, the button
     beside More (the UX fork's step 7a, board device-header)."""
-    rows = [x for x in html.split('<div class="menu-row">')[1:] if f">{label}<" in x]
+    # The menu's one "How do these work?" is at its foot (C4738, board how-per-card's D): the
+    # last row ends where the foot begins.
+    rows = [x.split('<div class="menu-foot">', 1)[0]
+            for x in html.split('<div class="menu-row">')[1:] if f">{label}<" in x]
     if not rows and '<div class="page-buttons">' in html:
         bar = html.split('<div class="page-buttons">', 1)[1].split('<div class="menu-wrap"', 1)[0]
-        rows = [x for x in re.split(r'(?=<(?:a|span) class="btn)', bar) if f">{label}<" in x]
+        # The buttons share one "How does this work?" after them (C4738, "One per card"): a
+        # button's row ends where that link begins.
+        rows = [x.split('<a class="how-link', 1)[0]
+                for x in re.split(r'(?=<(?:a|span) class="btn)', bar) if f">{label}<" in x]
     assert len(rows) == 1, f"{len(rows)} rows draw {label!r}"
     return rows[0]
 

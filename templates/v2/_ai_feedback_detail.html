@@ -48,7 +48,7 @@
       <input type="hidden" name="outcome" value="dismissed">
       <label for="ai-fb-r-{{ v.id }}" class="small">Why it is not a case (recorded with your name)</label>
       <input id="ai-fb-r-{{ v.id }}" type="text" name="reason" maxlength="300" required>
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="ai-feedback" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Dismiss</span><span class="op-busy">Dismissing…</span></button>{{ how('ai-feedback', 'review', compact=True, op='the review') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="ai-feedback" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Dismiss</span><span class="op-busy">Dismissing…</span></button></span>
     </form>
   </details>
 </div>

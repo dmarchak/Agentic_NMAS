@@ -158,7 +158,12 @@ def dead_controls(texts: dict, drawn: str) -> list:
 
 
 def linked_slugs(templates_text: str) -> set:
-    return set(re.findall(r"\b(?:how|info)\(\s*'([a-z0-9-]+)'", templates_text))
+    """Every page a how() or info() link names: one page, or each page of a card's list (C4738,
+    "One per card": ``how(['deploy', 'persist'])``)."""
+    one = set(re.findall(r"\b(?:how|info)\(\s*'([a-z0-9-]+)'", templates_text))
+    listed = {p for m in re.finditer(r"\bhow\(\s*\[([^\]]*)\]", templates_text)
+              for p in re.findall(r"'([a-z0-9-]+)'", m.group(1))}
+    return one | listed
 
 
 def unreachable(pages, linked: set) -> list:

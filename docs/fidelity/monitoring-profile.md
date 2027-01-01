@@ -21,7 +21,8 @@ and 390 (`monitoring-profile-page-*`) and Propose at 1280 and 390
 Compared 2026-12-29.
 Templates compared: templates/v2/monitoring_profile.html, templates/v2/_profile_op.html
 Compared again 2026-12-30 (C972): Propose's Cancel and Close, and a version's Use link, carry the network the card proposes for (`list`), so the region they put back is that network's whichever network is active; URLs' arguments only, nothing drawn moves. Every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `d11607c3795ca042fefa87fb6d3ce374fe63f42a3e0e9edcfef2b799994b24dd`.
-Templates sha256: `836e8e52519a44ad1e895a1225a922273a2726ffbad7cf529a269679129b6d13`
+Compared again 2027-01-01 (C4738, the operator's "One per card"; board how-per-card, self-signed): the second slice converts the operation cards and settings cards this screen draws (42 templates, among them `_reload.html`, `_restore.html`, `_rotate.html`, `_seed.html`, `_revert.html`, `_persist.html`, `_privileged.html`, the break-glass, DHCP and update-step cards). The "How does this work?" beside each button is gone, and each card keeps its one header link. Where the card offers more than one operation, that link names all of them (opened, the side panel lists them). A **deviation** from the boards these screens were built to; each region is otherwise as it was (log: Board how-per-card, one link per card). Compared by the templates' diff and tests/test_manual.py's per-card rule, not by new shots. Templates sha256 before: `836e8e52519a44ad1e895a1225a922273a2726ffbad7cf529a269679129b6d13`.
+Templates sha256: `5926a0daa18344106557d04c010f4fdddab5840f92a166075ea374673cc274e5`
 
 The profile's table and Recommended configurations (`_profile.html`, `_profile_table.html`) are
 compared with board recommended-configs in docs/fidelity/recommended-configs.md; this record

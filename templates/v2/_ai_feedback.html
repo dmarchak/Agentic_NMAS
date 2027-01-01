@@ -34,7 +34,7 @@
       </fieldset>
       <label for="ai-fb-w-{{ fid }}" class="small">In a sentence: what the right answer would have said</label>
       <textarea id="ai-fb-w-{{ fid }}" name="words" maxlength="{{ fb.max_words }}" required></textarea>
-      <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="ai-feedback" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Record as wrong</span><span class="op-busy">Recording…</span></button>{{ how('ai-feedback', 'answer', compact=True, op='Was this right?') }}<span class="faint small">One answer per person per call. A reviewer sees it with the call.</span></span>
+      <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="ai-feedback" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Record as wrong</span><span class="op-busy">Recording…</span></button><span class="faint small">One answer per person per call. A reviewer sees it with the call.</span></span>
     </form>
   </details>
   {%- endif %}

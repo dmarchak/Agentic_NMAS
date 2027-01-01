@@ -47,7 +47,7 @@
     {%- if not e.ready %}
     <p class="op-wait">Not ready to record: {{ e.blocked }}.</p>
     {%- elif d.confirm.may %}
-    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="decline-section" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{% if d.undo %}Remove the decline from {{ d.device }}'s intent{% else %}Record the decline in {{ d.device }}'s intent{% endif %}</span><span class="op-busy">Committing…</span></button>{{ how('decline-section', compact=True, op='a decline') }}</span>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="decline-section" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{% if d.undo %}Remove the decline from {{ d.device }}'s intent{% else %}Record the decline in {{ d.device }}'s intent{% endif %}</span><span class="op-busy">Committing…</span></button></span>
     {%- endif %}
   </form>
 </section>

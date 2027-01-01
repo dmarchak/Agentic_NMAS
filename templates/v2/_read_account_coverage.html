@@ -25,8 +25,8 @@
       <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Search</span><span class="op-busy">Searching…</span></button>
     </form>
     <span class="ra-acts">
-      <span class="op-act"><a class="btn btn-primary btn-small" data-op="credentials" href="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Add the read-only account…</a>{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}</span>
-      <span class="op-act"><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Roll it out…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }}</span>
+      <span class="op-act"><a class="btn btn-primary btn-small" data-op="credentials" href="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Add the read-only account…</a>{{ how(['credentials', 'read-account-rollout', 'read-account-probe'], compact=True) }}</span>
+      <span class="op-act"><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Roll it out…</a></span>
     </span>
   </div>
   {%- for g in fleet.groups %}
@@ -43,7 +43,7 @@
         <td>{% if r.holds %}<span class="mono">{{ r.account }}</span>, level {{ r.holds.level }}{% elif not r.golden %}<span class="muted">no saved config recorded</span>{% else %}<span class="muted">not yet</span>{% endif %}</td>
         <td>{% if r.holds %}{{ r.holds.level }}{% elif r.intent %}{{ r.intent.level }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>{% if r.probe %}{{ stamp(r.probe.at) }} by {{ (r.probe.actor or 'nobody recorded') | people }} {{ badge(r.probe.result, PROBE_KIND.get(r.probe.result, 'muted'), title=r.probe.why) }}{% else %}<span class="muted">never probed</span>{% endif %}
-          {%- if r.intent or r.holds %} <span class="op-act"><a class="btn btn-small" data-op="read-account-probe" href="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-target="#ra-op" hx-swap="outerHTML">Probe…</a>{{ how('read-account-probe', compact=True, op='the probe') }}</span>{% endif %}</td>
+          {%- if r.intent or r.holds %} <span class="op-act"><a class="btn btn-small" data-op="read-account-probe" href="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-target="#ra-op" hx-swap="outerHTML">Probe…</a></span>{% endif %}</td>
         <td>{{ badge(g.words, g.kind) }}{% if r.why %} <span class="small">{{ r.why }}</span>{% endif %}{% if r.profile %} <span class="small muted" title="the profile its read-only account comes from">({{ r.profile }})</span>{% endif %}</td>
       </tr>
       {%- endfor %}

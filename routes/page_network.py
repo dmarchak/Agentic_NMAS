@@ -90,6 +90,8 @@ NETWORK_FREE = {
                     "teams): every network's, no one's"),
     "v2.help_page": "the manual: the same for every network",
     "v2.help_panel": "the manual, in the help panel: the same for every network",
+    "v2.help_panel_list": ("a card's operations, listed in the help panel from the manual "
+                           "(C4738): the same for every network"),
     "v2.about": "Help > About, a page of the manual: the software, the same for every network",
     "v2.installation_card": "About's installation card: the software, the same for every network",
     "v2.update*": "the application's Update page and its panel: the installation's",

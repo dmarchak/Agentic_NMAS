@@ -12,7 +12,7 @@
 <div class="card tpl-card">
   {#- C503's rule (C522): the card's one "How does this work?" in words, beside its heading
       (board C566 B's "The network's library"); each row's actions keep the (i) alone. -#}
-  <div class="card-head"><h2>The network's library</h2><span class="card-head-how">{{ how('approve-template') }}</span></div>
+  <div class="card-head"><h2>The network's library</h2><span class="card-head-how">{{ how(['approve-template', 'edit-template', 'bring-template']) }}</span></div>
   <table class="table stack-table tpl-table">
   <thead><tr><th scope="col">Template</th><th scope="col">Platform</th><th scope="col">Devices bound</th><th scope="col">Against the shipped version</th><th scope="col">Approval</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
   <tbody>
@@ -29,19 +29,19 @@
         {%- else %}{{ badge('not approved', 'warn' if r.bound else 'muted') }} <span class="muted small">{% if not r.bound %}nothing bound to validate it{% else %}{{ st.reason }}{% endif %}</span>{% endif %}</td>
     <td class="tpl-act">
       {#- Edit… on every row (cutover blocker 5): the editor opens below, checked as typed. -#}
-      <a class="btn btn-small" data-op="edit-template" href="{{ url_for('templates_v2.page', list=list_name, edit=r.path) }}" hx-get="{{ url_for('templates_v2.edit_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Edit…</span><span class="op-busy">Opening…</span></a>{{ how('edit-template', compact=True, op='editing a template') }}
+      <a class="btn btn-small" data-op="edit-template" href="{{ url_for('templates_v2.page', list=list_name, edit=r.path) }}" hx-get="{{ url_for('templates_v2.edit_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Edit…</span><span class="op-busy">Opening…</span></a>
       {%- if r.shipped.state == 'stale' %}
       {#- C566, board B: an older shipped version, unedited, is brought in as one action;
           nothing local is lost. Its approvals are then revoked, and Approve… comes back. -#}
-      <a class="btn btn-small btn-primary" data-op="bring-template" href="{{ url_for('templates_v2.page', list=list_name, bring=r.path) }}" hx-get="{{ url_for('templates_v2.bring_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Bring in the shipped version…</span><span class="op-busy">Measuring…</span></a>{{ how('bring-template', compact=True, op='bringing in a shipped template') }}
+      <a class="btn btn-small btn-primary" data-op="bring-template" href="{{ url_for('templates_v2.page', list=list_name, bring=r.path) }}" hx-get="{{ url_for('templates_v2.bring_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Bring in the shipped version…</span><span class="op-busy">Measuring…</span></a>
       {%- elif r.state == 'shared' %}
       <span class="sr-only">No action: a shared file is approved through the templates that import it</span>
       {%- elif r.state == 'approved' %}
-      <a class="btn btn-small" data-op="approve-template" href="{{ url_for('templates_v2.page', list=list_name, revoke=r.path) }}" hx-get="{{ url_for('templates_v2.revoke_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Revoke…</span><span class="op-busy">Opening…</span></a>{{ how('approve-template', 'revoke', compact=True, op='revoking an approval') }}
+      <a class="btn btn-small" data-op="approve-template" href="{{ url_for('templates_v2.page', list=list_name, revoke=r.path) }}" hx-get="{{ url_for('templates_v2.revoke_form', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Revoke…</span><span class="op-busy">Opening…</span></a>
       {%- elif r.bound %}
-      <a class="btn btn-small btn-primary" data-op="approve-template" href="{{ url_for('templates_v2.page', list=list_name, approve=r.path) }}" hx-get="{{ url_for('templates_v2.check', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Approve…</span><span class="op-busy">Checking…</span></a>{{ how('approve-template', compact=True, op='approving a template') }}
+      <a class="btn btn-small btn-primary" data-op="approve-template" href="{{ url_for('templates_v2.page', list=list_name, approve=r.path) }}" hx-get="{{ url_for('templates_v2.check', list=list_name, path=r.path) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Approve…</span><span class="op-busy">Checking…</span></a>
       {%- else %}
-      <button type="button" class="btn btn-small" data-op="approve-template" disabled title="No device is bound to it, so nothing can validate it">Approve…</button>{{ how('approve-template', compact=True, op='approving a template') }}
+      <button type="button" class="btn btn-small" data-op="approve-template" disabled title="No device is bound to it, so nothing can validate it">Approve…</button>
       {%- endif %}</td>
   </tr>
   {%- endfor %}

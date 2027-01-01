@@ -37,7 +37,7 @@
       </select><span class="dh-msg">ZTP's subnet has no pool to shape</span></label>
       <label class="dh-f">Range<input type="text" name="range" value="{{ s.range }}" class="mono" autocomplete="off" spellcheck="false" required><span class="dh-msg">first - last, or one address</span></label>
       <label class="dh-f">Reason<input type="text" name="reason" value="{{ s.reason }}" autocomplete="off" required maxlength="160"><span class="dh-msg">{% if s.source != 'manual' %}from the source ({{ s.detail }}); edit it if you like{% else %}shown beside the exclusion{% endif %}</span></label>
-      <div class="dh-f dh-go"><button type="submit" class="btn" data-op="dhcp-exclusion" hx-disabled-elt="this"><span class="op-idle">{{ 'Preview again' if p else 'Preview' }}</span><span class="op-busy">Asking Kea…</span></button>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}</div>
+      <div class="dh-f dh-go"><button type="submit" class="btn" data-op="dhcp-exclusion" hx-disabled-elt="this"><span class="op-idle">{{ 'Preview again' if p else 'Preview' }}</span><span class="op-busy">Asking Kea…</span></button></div>
     </div></div>
   </form>
   {%- endif %}
@@ -56,7 +56,7 @@
     <label class="op-reason">Why (recorded with the change, in its commit)<input type="text" name="why" value="{{ xop.why or '' }}" autocomplete="off" required maxlength="200"></label>
     <p class="op-note">Applied through the subnet's write: Kea's own check, <span class="mono">config-reload</span>, read back (refused unless exactly this subnet's pools changed), recorded as one commit in <span class="mono">dhcp/exclusions.yml</span> and <span class="mono">dhcp/subnets.yml</span>. {{ may.statement }} Bound to this preview.</p>
     {%- if may.may %}
-    <span class="op-act"><button type="button" class="btn" hx-get="{{ back }}" hx-target="#dhcp" hx-swap="outerHTML">Cancel</button><button type="submit" class="btn btn-primary op-confirm" data-op="dhcp-exclusion" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{{ 'Remove the exclusion' if s.op == 'remove' else 'Exclude ' ~ s.range }}</span><span class="op-busy">Testing, writing, reloading Kea, reading back…</span></button>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}</span>
+    <span class="op-act"><button type="button" class="btn" hx-get="{{ back }}" hx-target="#dhcp" hx-swap="outerHTML">Cancel</button><button type="submit" class="btn btn-primary op-confirm" data-op="dhcp-exclusion" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{{ 'Remove the exclusion' if s.op == 'remove' else 'Exclude ' ~ s.range }}</span><span class="op-busy">Testing, writing, reloading Kea, reading back…</span></button></span>
     {%- endif %}
   </form>
   {%- endif %}

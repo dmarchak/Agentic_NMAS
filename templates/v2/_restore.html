@@ -54,7 +54,7 @@
   </form>
   <div class="op-ft"><p class="op-note">Reads only: choosing previews; nothing is sent until you confirm the program.</p>
     {%- if c.chosen %}
-    <span class="op-act"><button type="button" class="btn btn-primary" id="restore-preview" data-op="restore" hx-sync="closest section:replace" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-include="#restore-choose" hx-target="#device-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview {{ 'saved config now' if c.chosen == 'HEAD' else c.chosen }}</span><span class="op-busy">Planning the program…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
+    <span class="op-act"><button type="button" class="btn btn-primary" id="restore-preview" data-op="restore" hx-sync="closest section:replace" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-include="#restore-choose" hx-target="#device-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview {{ 'saved config now' if c.chosen == 'HEAD' else c.chosen }}</span><span class="op-busy">Planning the program…</span></button></span>
     {%- endif %}
   </div>
 </section>
@@ -120,14 +120,14 @@
     <p class="op-note">{{ c.effect }} Bound to program {{ c.command_hash[:12] }} and to the list {{ c.list }}: if {{ c.host }} moves before you confirm, nothing is sent.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="restore"
             hx-post="{{ url_for('device_v2.restore_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "moment": c.moment, "un_onboard": "1" if c.un_onboard else "", "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "authorise": c.confirm.authorise | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Re-apply {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the restore…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "moment": c.moment, "un_onboard": "1" if c.un_onboard else "", "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "authorise": c.confirm.authorise | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Re-apply {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the restore…</span></button></span>
     {%- else %}
     <p class="op-note">Not available:
       {%- if c.waiting %} waits on your stated reason on every line above that needs one; give it and the plan is computed again.
       {%- elif not c.sent %} nothing to confirm.
       {%- else %} {% for g in c.failing %}{{ g.name }}{% if g.detail %} ({{ g.detail }}){% endif %}{{ '; ' if not loop.last }}{% else %}{{ c.refused or (c.blocking | join('; ')) or 'nothing can be re-applied' }}{% endfor %}.{% endif %}
       {%- if c.held %} This preview reads again when that operation finishes, if the tool runs it.{% endif %} Nothing is queued.</p>
-    <span class="op-act"><button type="button" class="btn" data-op="restore" hx-get="{{ url_for('device_v2.restore_preview', name=c.host, back=c.back, moment=c.moment, un_onboard='1' if c.un_onboard else '') }}" hx-target="#device-op" hx-swap="outerHTML">Preview it again</button>{{ how('restore', compact=True, op='restore') }}</span>
+    <span class="op-act"><button type="button" class="btn" data-op="restore" hx-get="{{ url_for('device_v2.restore_preview', name=c.host, back=c.back, moment=c.moment, un_onboard='1' if c.un_onboard else '') }}" hx-target="#device-op" hx-swap="outerHTML">Preview it again</button></span>
     {%- endif %}
   </div>
 </section>
@@ -144,7 +144,7 @@
 {%- elif c.state == 'result' %}
 <section class="op-card op-{{ c.level }}" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">Re-apply {{ c.moment_words }} to {{ c.host }} {{ badge(c.rollback_badge if c.rolled_back else c.words, c.level) }}</h2>
-    <div class="op-hd-actions">{{ how('restore') }}{{ close_button('Close') }}</div></div>
+    <div class="op-hd-actions">{{ how(['restore', 'revert-retry']) }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
     <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ (c.sent | length) | counted('line') }}; {{ c.match_words }}.{% else %} {{ c.none }}{% endif %}</p>
     {%- for s in c.checks %}{% if s %}<p>{{ s }}</p>{% endif %}{% endfor %}
@@ -157,8 +157,8 @@
   {%- endif %}
   {%- if c.rolled_back and not c.kept %}
   <div class="op-part"><h3>What next</h3><div class="op-next">
-    <div><a class="btn" data-op="revert-retry" data-next-acts="revert" href="{{ url_for('device_v2.device', name=c.host, op='revert') }}" hx-get="{{ url_for('device_v2.revert', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Revert intent…</a>{{ how('revert-retry', compact=True, op='revert') }}<span class="muted">to take the change back out of committed intent</span></div>
-    <div><a class="btn" data-op="revert-retry" data-next-acts="retry" href="{{ url_for('device_v2.device', name=c.host, op='retry') }}" hx-get="{{ url_for('device_v2.retry', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Retry with a reason…</a>{{ how('revert-retry', compact=True, op='retry') }}<span class="muted">to lift the rollback's block once you know why verify failed</span></div>
+    <div><a class="btn" data-op="revert-retry" data-next-acts="revert" href="{{ url_for('device_v2.device', name=c.host, op='revert') }}" hx-get="{{ url_for('device_v2.revert', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Revert intent…</a><span class="muted">to take the change back out of committed intent</span></div>
+    <div><a class="btn" data-op="revert-retry" data-next-acts="retry" href="{{ url_for('device_v2.device', name=c.host, op='retry') }}" hx-get="{{ url_for('device_v2.retry', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Retry with a reason…</a><span class="muted">to lift the rollback's block once you know why verify failed</span></div>
   </div></div>
   {%- endif %}
   <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p>{% if c.not_watched %}<p class="muted">{{ c.not_watched }}</p>{% endif %}</div></div>
@@ -177,7 +177,7 @@
   {%- elif c.state == 'failed' %}The restore job raised: {{ c.error }}. What reached {{ c.host }} is in its receipt, on its History; read it before restoring again.
   {%- else %}{{ c.error }}{% endif %}</p>
   {%- if c.state not in ('refused_list', 'unknown', 'failed') %}
-  <p>{{ choose_again() }}{{ how('restore', compact=True, op='restore') }}</p>
+  <p>{{ choose_again() }}</p>
   {%- endif %}</div></div>
 </section>
 {%- endif %}

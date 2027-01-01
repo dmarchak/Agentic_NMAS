@@ -32,16 +32,19 @@ def _plan_selection(client, devices, target="devices", before="[]"):
 
 def test_devices_actions_offer_change_across_the_ticked():
     """The menu's entry, read in the template (the capture lab's Devices page draws no selection
-    bar): its form sent to the change's form, its how-link beside it."""
+    bar): its form sent to the change's form, and the menu's one link, at its foot, naming it
+    (C4738, "One per card"; board how-per-card's D)."""
     import os
     import re
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "templates", "v2", "_devices.html"), encoding="utf-8") as fh:
         text = fh.read()
     m = re.search(r'<button type="submit" role="menuitem" class="menu-item" data-op="fleet-change" '
-                  r'formaction="\{\{ url_for\(\'intent_layers_v2.change\'\) \}\}"[^>]*>.*?</button>'
-                  r"\{\{ how\('fleet-change'", text, re.S)
+                  r'formaction="\{\{ url_for\(\'intent_layers_v2.change\'\) \}\}"[^>]*>.*?</button>',
+                  text, re.S)
     assert m and "Change across the" in m.group(0) and "ticked…" in m.group(0)
+    foot = re.search(r'<div class="menu-foot">\{\{ how\(\[([^\]]*)\]', text)
+    assert foot and "'fleet-change'" in foot.group(1)
 
 
 class TestTheForm:

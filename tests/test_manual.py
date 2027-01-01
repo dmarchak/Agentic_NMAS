@@ -490,6 +490,33 @@ class TestEveryActionHasItsLink:
         assert 'data-manual="deploy,persist"' in many and "How does this work?" in many
         assert one == same and 'hx-get="/v2/help/deploy/panel"' in one
 
+    def test_c4738_needs_attention_s_one_link_names_what_its_rows_offer(self):
+        """Board how-per-card's C: Needs attention's rows carry no link of their own; the
+        filter strip's one "How do these work?" names every operation the drawn rows offer,
+        each once, and updates with them (it is drawn from the rows themselves)."""
+        from flask import render_template
+        from app import app
+        rows = [{"id": "x1", "level": "danger", "what": "The emergency access backup is out of date",
+                 "source": "breakglass", "action": {"open": "breakglass_export", "list": "Lab",
+                                                    "label": "Download the export"}},
+                {"id": "x2", "level": "warning", "what": "edge2 holds lines intent lacks",
+                 "source": "drift", "action": {"open": "drift", "device": "edge2", "list": "Lab",
+                                               "label": "Review the drift"}}]
+        with app.test_request_context("/v2/"):
+            html = render_template("v2/_attention.html", a={"rows": rows, "sources": [],
+                                                             "badge": {"n": 2}},
+                                   attention_trigger="nmas:attention from:body")
+            one = render_template("v2/_attention.html", a={"rows": rows[:1], "sources": [],
+                                                            "badge": {"n": 1}},
+                                  attention_trigger="nmas:attention from:body")
+        offered = list(dict.fromkeys(re.findall(r'data-op="([a-z0-9-]+)"', html)))
+        assert "breakglass-export" in offered and "capture" in offered
+        assert html.count('class="how-link') == 1
+        strip = html.split('class="att-filters"', 1)[1].split("</nav>", 1)[0]
+        assert f'data-manual="{",".join(offered)}"' in strip
+        assert "<span>How do these work?</span>" in strip
+        assert 'data-manual="breakglass-export"' in one.split('class="att-filters"', 1)[1]
+
     def test_c901_a_link_names_its_operation_in_words_never_its_slug(self):
         """C901 (item 3): `op=` is drawn as "How does <op> work?"; a hyphenated page slug
         there read "How does show-commands work?"."""
@@ -528,7 +555,9 @@ class TestEveryActionHasItsLink:
         links = [m.group(0) for m in re.finditer(r'<a class="how-link"[^>]*>.*?</a>', html, re.S)]
         worded = [l for l in links if "How does this work?</span>" in l]
         assert worded, links
-        assert 'hx-get="/v2/help/onboard/panel"' in worded[0]
+        # Premise corrected (C4738, "One per card"): Add device's card offers onboarding and
+        # adoption, so its one link opens the list of both.
+        assert 'hx-get="/v2/help/panel?pages=onboard,adopt' in worded[0]
         assert 'x-on:click="openHelp"' in worded[0]
         # Pressed (C2364): the panel answers with the onboarding page's part.
         r = _client().get("/v2/help/onboard/panel")

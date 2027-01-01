@@ -49,26 +49,26 @@
     item 10's words are: one place for each action at a time. -#}
 {%- set first = r | first_action %}
 {%- if first == 'run' %}{{ held_open(r, line=true) }}
-{%- elif first == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>{{ how('getting-started', 'ai-spend', compact=True, op='the spend panel') }}
+{%- elif first == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>
 {#- Board H, artboard D and E: a proposal's Review the fix… opens its card as a modal anchored
     to it (C3545; the operator's rule of 2026-11-12), read when it opens (`card_modals`). -#}
-{%- elif first == 'heal_proposal' %}<button type="button" class="btn btn-small btn-outline att-dup" data-op="heal-proposal" data-next-acts="heal_proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
+{%- elif first == 'heal_proposal' %}<button type="button" class="btn btn-small btn-outline att-dup" data-op="heal-proposal" data-next-acts="heal_proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>
 {#- Board H, artboard E's second row (C2471): a halt's Lift the halt… opens its reason and its
     button in a modal anchored to it (C3545, `card_modals`). -#}
-{%- elif first == 'heal_halt' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_halt" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}
+{%- elif first == 'heal_halt' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_halt" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>
 {#- C2817 (mock 2): a dry-run record's question opens the row to its Right / Wrong. -#}
-{%- elif first == 'heal_batch' %}<a class="btn btn-small btn-outline att-jump" data-op="heal-batch" data-next-acts="heal_batch" href="#heal-batch-{{ r.action.list }}">Turn on self-healing and fix all…</a>{{ how('heal-batch', 'fix-all', compact=True, op='Turn on self-healing and fix all') }}
-{%- elif first == 'heal_mark' %}<a class="btn btn-small btn-outline att-jump" data-op="heal" data-next-acts="heal_mark" href="#heal-mark-{{ r.action.decision }}">Was that right?</a>{{ how('heal', 'mark', compact=True, op='marking a dry-run record') }}
+{%- elif first == 'heal_batch' %}<a class="btn btn-small btn-outline att-jump" data-op="heal-batch" data-next-acts="heal_batch" href="#heal-batch-{{ r.action.list }}">Turn on self-healing and fix all…</a>
+{%- elif first == 'heal_mark' %}<a class="btn btn-small btn-outline att-jump" data-op="heal" data-next-acts="heal_mark" href="#heal-mark-{{ r.action.decision }}">Was that right?</a>
 {#- C2838: a lost telemetry stream's Re-subscribe… opens the row to its card, drawn in it. -#}
-{%- elif first == 'start' %}<a class="btn btn-small btn-outline" data-op="fixit-troubleshoot" data-next-acts="start" href="{{ url_for('incident_v2.incident', incident_id=r.incident_page.id, list=r.incident_page.list) }}#inc-bluf">Start AI troubleshooting…</a>{{ how('fixit-troubleshoot', 'start', compact=True, op='AI troubleshooting') }}
-{%- elif first == 'resubscribe' %}<button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-next-acts="resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ r.action.device }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button>{{ how('telemetry-resubscribe', compact=True, op='a re-subscribe') }}
+{%- elif first == 'start' %}<a class="btn btn-small btn-outline" data-op="fixit-troubleshoot" data-next-acts="start" href="{{ url_for('incident_v2.incident', incident_id=r.incident_page.id, list=r.incident_page.list) }}#inc-bluf">Start AI troubleshooting…</a>
+{%- elif first == 'resubscribe' %}<button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-next-acts="resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ r.action.device }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button>
 {#- The operator, 2026-11-11: a host step's row drew no action on its line; its one action is
     the Update page, where the step is said done or declined with a reason. -#}
-{%- elif first == 'update_page' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Open the Update page</a>{{ how('update', 'declining-a-host-step', compact=True, op='a host step') }}
+{%- elif first == 'update_page' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Open the Update page</a>
 {#- C4308: a row a person cannot clear by an action (`attention.acknowledge_is_its_action`)
     offers Acknowledge… as its one action: the row opened at its form's button, focused
     (nmas_v2.js `citeClicked`, `a.att-jump`). -#}
-{%- elif first == 'acknowledge' %}<a class="btn btn-small btn-outline att-jump" data-op="needs-attention" data-next-acts="acknowledge" href="#att-ack-{{ r.id | urlencode }}">Acknowledge…</a>{{ how('needs-attention', 'acknowledging', compact=True, op='acknowledging') }}
+{%- elif first == 'acknowledge' %}<a class="btn btn-small btn-outline att-jump" data-op="needs-attention" data-next-acts="acknowledge" href="#att-ack-{{ r.id | urlencode }}">Acknowledge…</a>
 {#- C2817's amendment (the operator, 2026-11-09): a can't-fix whose likeliest cause is another
     device's change leads with that device, labelled as a hypothesis. -#}
 {%- elif first == 'likely' %}<a class="btn btn-small btn-outline att-dup" href="{{ url_for('device_v2.device', name=r.likely.device, list=(nets[r.likely.device][0] if (nets.get(r.likely.device) or [])|length == 1 else none)) }}" title="A hypothesis, not checked: {{ r.likely.device }}'s configuration was changed outside Mercury shortly before, and that change is not fixed yet">Open {{ r.likely.device }} (likely cause)</a>
@@ -179,24 +179,9 @@
     {%- endfor %}
   </ul>
   {%- endif %}
-  {#- B's filter chips (Stage 5 step 3; the operator's GUI pick of 2026-11-25: C with B's
-      queue): All, then each level with items and Acknowledged, each a link (`?show=`), so a
-      filtered view is an address, a live redraw keeps it and the page reads with no script.
-      Counts are the summary's, of findings. -#}
-  {%- set chips = [('', 'All', a.badge.n if rows else 0), ('danger', 'Critical', counts.danger), ('warning', 'Warnings', counts.warning), ('unknown', 'Unknown', counts.unknown), ('ack', 'Acknowledged', (a.acknowledged or [])|length)] %}
-  {%- if rows or a.acknowledged %}
-  <nav class="att-filters" aria-label="Show">
-    {%- for key, words, n in chips if n or not key or key == show %}
-    <a class="att-filt{{ ' on' if key == show }}" href="{{ url_for(page_ep, show=key or none) }}"{% if key == show %} aria-current="true"{% endif %} data-show="{{ key or 'all' }}">{{ words }}<b>{{ n }}</b></a>
-    {%- endfor %}
-  </nav>
-  {%- endif %}
-  {%- set shown = namespace(any=false) %}
-  {%- for level in ('danger', 'warning', 'unknown') %}{% if (not show or show == level) and rows|selectattr('level', 'equalto', level)|rejectattr('batch')|list %}{% set shown.any = true %}{% endif %}{% endfor %}
-  {%- if show and show != 'ack' and not shown.any %}
-  <p class="muted att-filt-none" data-show-none>{{ {'danger': 'Nothing is critical now.', 'warning': 'No warning now.', 'unknown': 'Nothing is unknown now.'}[show] }} <a href="{{ url_for(page_ep) }}">Show all</a></p>
-  {%- endif %}
-  {%- if rows and show != 'ack' %}
+  {#- C4738 (the operator's "One per card"; board how-per-card's C): the list is drawn
+      first, so the filter strip's one link names the operations its rows offer now. -#}
+  {%- set att_list %}{% if rows and show != 'ack' %}
   {#- Round 2 (the operator, 2026-11-17): no "Held for a person" batch card; a batch row is
       drawn nowhere (the switch-on runs every fix). -#}
   <div class="att-list">
@@ -304,8 +289,8 @@
         {%- set deploy_hover = to_deploy.do ~ ': ' ~ to_deploy.asserts ~ ('. ' ~ to_deploy.note if to_deploy.note else '') %}
         {%- set edit_hover = to_edit.do ~ ': ' ~ to_edit.asserts ~ ('. ' ~ to_edit.note if to_edit.note else '') %}
         <p class="att-dep-ways small" data-side="{{ grp.side }}" data-opens="{{ to_deploy.open }} {{ to_edit.open }}" title="{{ (grp.lines | length) | counted('line') }} {{ grp.side }}">
-          {%- if grp.sign == '-' %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Remove it from the device…</a>{{ how('deploy', compact=True, op='deploy') }} <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Adopt it into intent…</a>{{ how('edit-intent', compact=True, op='editing intent') }}
-          {%- else %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Deploy it…</a>{{ how('deploy', compact=True, op='deploy') }} <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Remove it from intent…</a>{{ how('edit-intent', compact=True, op='editing intent') }}
+          {%- if grp.sign == '-' %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Remove it from the device…</a> <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Adopt it into intent…</a>
+          {%- else %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Deploy it…</a> <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Remove it from intent…</a>
           {%- endif %}
         </p>
         {%- endfor %}
@@ -333,27 +318,27 @@
         {#- Each `open` an action can carry has its own control, and each control lands on what
             it names (C372: "Open on today's page" opened a page and nothing on it). -#}
         {%- if r.held %}<span class="att-held muted">Offered again when the run ends.</span>{{ held_open(r) }}
-        {%- elif r.action.open == 'app_update' and r.source == 'host_steps' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Open the Update page</a>{{ how('update', 'declining-a-host-step', compact=True, op='a host step') }}
-        {%- elif r.action.open == 'app_update' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Update…</a>{{ how('update', compact=True, op='the update') }}
-        {%- elif r.action.open == 'profile_apply' %}<a class="btn btn-small btn-outline" data-op="monitoring-templates" data-next-acts="profile_apply_page" href="{{ url_for('v2.profile_apply', device=r.action.device, list=r.action.list) }}">Preview the apply…</a>{{ how('monitoring-templates', compact=True, op='the apply') }}
-        {%- elif r.action.open == 'profile_propose' %}<a class="btn btn-small btn-outline" data-op="monitoring-templates" data-next-acts="profile_propose" href="{{ url_for('v2.monitoring_profile', propose=1, list=r.action.list) }}">Propose on Profile…</a>{{ how('monitoring-templates', compact=True, op='the proposal') }}
-        {%- elif r.action.open == 'template_bring' %}<a class="btn btn-small btn-outline" data-op="bring-template" data-next-acts="template_bring" href="{{ url_for('templates_v2.page', list=r.action.list, bring=r.action.path) }}">Bring in the shipped version…</a>{{ how('bring-template', compact=True, op='bringing in a shipped template') }}
-        {%- elif r.action.open == 'breakglass_export' %}<a class="btn btn-small btn-outline" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=r.action.list, open='export') }}">Export it on Credentials…</a>{{ how('breakglass-export', compact=True, op='the break-glass export') }}
-        {%- elif r.action.open == 'breakglass_drill' %}<a class="btn btn-small btn-outline" data-op="breakglass-export" data-next-acts="breakglass_drill" href="{{ url_for('v2.credentials', list=r.action.list) }}#bg-drill">Record the drill on Credentials…</a>{{ how('breakglass-export', 'drill', compact=True, op='the drill') }}
-        {%- elif r.action.open == 'persist' %}<a class="btn btn-small btn-outline" data-op="persist" data-next-acts="persist" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list or none, op='persist') }}">Persist {{ r.action.device }}…</a>{{ how('persist', compact=True, op='the persist') }}
+        {%- elif r.action.open == 'app_update' and r.source == 'host_steps' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Open the Update page</a>
+        {%- elif r.action.open == 'app_update' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Update…</a>
+        {%- elif r.action.open == 'profile_apply' %}<a class="btn btn-small btn-outline" data-op="monitoring-templates" data-next-acts="profile_apply_page" href="{{ url_for('v2.profile_apply', device=r.action.device, list=r.action.list) }}">Preview the apply…</a>
+        {%- elif r.action.open == 'profile_propose' %}<a class="btn btn-small btn-outline" data-op="monitoring-templates" data-next-acts="profile_propose" href="{{ url_for('v2.monitoring_profile', propose=1, list=r.action.list) }}">Propose on Profile…</a>
+        {%- elif r.action.open == 'template_bring' %}<a class="btn btn-small btn-outline" data-op="bring-template" data-next-acts="template_bring" href="{{ url_for('templates_v2.page', list=r.action.list, bring=r.action.path) }}">Bring in the shipped version…</a>
+        {%- elif r.action.open == 'breakglass_export' %}<a class="btn btn-small btn-outline" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=r.action.list, open='export') }}">Export it on Credentials…</a>
+        {%- elif r.action.open == 'breakglass_drill' %}<a class="btn btn-small btn-outline" data-op="breakglass-export" data-next-acts="breakglass_drill" href="{{ url_for('v2.credentials', list=r.action.list) }}#bg-drill">Record the drill on Credentials…</a>
+        {%- elif r.action.open == 'persist' %}<a class="btn btn-small btn-outline" data-op="persist" data-next-acts="persist" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list or none, op='persist') }}">Persist {{ r.action.device }}…</a>
         {#- C544: a rollback's two ways out, each its card on the device's page (board 11), as
             the deploy's result card offers them. -#}
-        {%- elif r.action.open == 'revert_retry' %}<a class="btn btn-small btn-outline" data-op="revert-retry" data-next-acts="revert" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='revert') }}">Revert intent…</a>{{ how('revert-retry', compact=True, op='revert') }} <a class="btn btn-small btn-outline" data-op="revert-retry" data-next-acts="retry" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='retry') }}">Retry with a reason…</a>{{ how('revert-retry', compact=True, op='retry') }}
-        {%- elif r.action.open == 'drift' %}<a class="btn btn-small btn-outline" data-op="capture" data-next-acts="capture_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='capture') }}">Save {{ r.action.device }}'s running config…</a>{{ how('capture', compact=True, op='capture') }} <a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='deploy') }}">Deploy intent to {{ r.action.device }}…</a>{{ how('deploy', compact=True, op='deploy') }}
+        {%- elif r.action.open == 'revert_retry' %}<a class="btn btn-small btn-outline" data-op="revert-retry" data-next-acts="revert" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='revert') }}">Revert intent…</a> <a class="btn btn-small btn-outline" data-op="revert-retry" data-next-acts="retry" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='retry') }}">Retry with a reason…</a>
+        {%- elif r.action.open == 'drift' %}<a class="btn btn-small btn-outline" data-op="capture" data-next-acts="capture_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='capture') }}">Save {{ r.action.device }}'s running config…</a> <a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, op='deploy') }}">Deploy intent to {{ r.action.device }}…</a>
         {#- C2824 (the operator, 2026-11-09): a change from outside Mercury that broke something
             is never offered Capture: put it back to intent (its Restore intent, from its own
             read of the device, C2848), or keep it by adding it to intent (its Keep device,
             which types nothing, C2871). -#}
-        {%- elif r.action.open == 'drift_back' %}<a class="btn btn-small btn-outline" data-op="restore-intent" data-next-acts="restore_intent" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, tab='overview', op='restore_intent') }}">Put it back to intent…</a>{{ how('restore-intent', compact=True, op='Restore intent') }} <a class="btn btn-small btn-outline" data-op="keep-device" data-next-acts="keep_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, tab='overview', op='keep_device') }}">Keep it: add it to intent…</a>{{ how('keep-device', compact=True, op='Keep device') }}
+        {%- elif r.action.open == 'drift_back' %}<a class="btn btn-small btn-outline" data-op="restore-intent" data-next-acts="restore_intent" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, tab='overview', op='restore_intent') }}">Put it back to intent…</a> <a class="btn btn-small btn-outline" data-op="keep-device" data-next-acts="keep_card" href="{{ url_for('device_v2.device', name=r.action.device, list=r.action.list, tab='overview', op='keep_device') }}">Keep it: add it to intent…</a>
         {#- C2056 (board AI2): an AI spend row opens the top bar's spend panel in place, as the
             chip does (nmas_v2.js `aiSpendOpen`; the link's fragment opens it on a page loaded
             with it); a feature's row keeps Settings › AI beside it. -#}
-        {%- elif r.action.open == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>{{ how('getting-started', 'ai-spend', compact=True, op='the spend panel') }}{% if r.action.href and r.action.href.startswith('/v2/') %} <a class="btn btn-small btn-outline" href="{{ r.action.href }}">Open…</a>{% endif %}
+        {%- elif r.action.open == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>{% if r.action.href and r.action.href.startswith('/v2/') %} <a class="btn btn-small btn-outline" href="{{ r.action.href }}">Open…</a>{% endif %}
         {#- A self-healing proposal's controls are on its card, drawn below. -#}
         {%- elif r.action.open == 'heal_proposal' %}
         {#- G6: guard 6's batch has one press, Turn on self-healing and fix all, on its card
@@ -376,7 +361,7 @@
             row), carries Diagnose…, the device's dialog with its runbook and target
             taken from the incident's trigger (`diagnose_page.from_incident`); it reads
             nothing until a person runs it there. -#}
-        {%- if r.diagnose and r.diagnose.device %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=r.diagnose.device, list=r.diagnose.list) if r.diagnose.unreachable else url_for('device_v2.device', name=r.diagnose.device, list=r.diagnose.list, op='diagnose', **r.diagnose.args) }}" title="{{ r.diagnose.title }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span> <span class="muted">{{ r.diagnose.words }}</span>
+        {%- if r.diagnose and r.diagnose.device %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=r.diagnose.device, list=r.diagnose.list) if r.diagnose.unreachable else url_for('device_v2.device', name=r.diagnose.device, list=r.diagnose.list, op='diagnose', **r.diagnose.args) }}" title="{{ r.diagnose.title }}">Diagnose…</a></span> <span class="muted">{{ r.diagnose.words }}</span>
         {%- elif r.diagnose %} <span class="muted">Diagnose… is not offered: {{ r.diagnose.words }}</span>{% endif %}
         {%- endif %}
       </div>
@@ -393,13 +378,13 @@
           is pressed, here or on the row's line, never by opening the row, so the opened row
           stays a summary; C3545: in a modal anchored to the control pressed (`card_modals`). -#}
       {%- if r.action.open == 'heal_proposal' and not r.held %}
-      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}</span></p>
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button></span></p>
       {%- endif %}
       {#- Board H, artboard E's second row (C2471): a halted network's reason and Lift the
           halt, drawn from the row itself (it carries the halt); C3545: in a modal anchored to
           the control pressed (`card_modals`). -#}
       {%- if r.action.open == 'heal_halt' and not r.held %}
-      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}</span></p>
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button></span></p>
       {%- endif %}
       {#- C2838: a lost telemetry stream's Re-subscribe card (routes/resubscribe_v2.preview),
           read from committed intent when Re-subscribe… is pressed, in the device's own network. -#}
@@ -408,7 +393,7 @@
       {%- if (nets.get(rd) or [])|length == 1 %}
       {#- Item 1 (C3449): drawn when Re-subscribe… is pressed, here or on the row's line;
           C3545: in a modal anchored to the control pressed (`card_modals`). -#}
-      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button>{{ how('telemetry-resubscribe', compact=True, op='a re-subscribe') }}</span></p>
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button></span></p>
       {%- else %}
       <p class="small muted">Re-subscribe is not offered: {{ (nets.get(rd) or [])|length }} of the networks Mercury holds name a device {{ rd }}, and it is sent only to a device found in exactly one, so which device is not decided.</p>
       {%- endif %}
@@ -497,7 +482,7 @@
         <p class="fix-diag"><strong>Mercury's diagnosis:</strong>
           {%- if d.state == 'read' %} {{ d.words }} <span class="muted small">Read {{ stamp(d.at) }}{% if d.by %} by {{ d.by | people }}{% endif %}, with no AI{% if d.more %}; {{ d.more }} more hypothes{{ 'is' if d.more == 1 else 'es' }} in its record{% endif %}.</span>{% if d.next %} <span class="fix-next">Next, as the diagnosis says: {{ d.next }}.</span>{% endif %}
           {%- elif d.state == 'not_made' %} <span class="warn-text">not made. It was asked for {{ stamp(d.at) }}{% if d.by %} by {{ d.by | people }}{% endif %}, and answered: {{ d.why }}.</span>
-          {%- elif d.state == 'absent' %} <span class="muted">not read for this loss: {{ d.why }}. Self-healing reads it by itself, where it is on for the device's network, before it tells the team about a lost stream.</span>{% if d.list %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.device', name=fx.device, list=d.list, op='diagnose', runbook='stream_lost') }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span>{% endif %}
+          {%- elif d.state == 'absent' %} <span class="muted">not read for this loss: {{ d.why }}. Self-healing reads it by itself, where it is on for the device's network, before it tells the team about a lost stream.</span>{% if d.list %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.device', name=fx.device, list=d.list, op='diagnose', runbook='stream_lost') }}">Diagnose…</a></span>{% endif %}
           {%- else %} <span class="warn-text">couldn't be read: {{ d.why }}.</span>
           {%- endif %}
           {%- if d.list and d.state in ('read', 'not_made') %} <a href="{{ url_for('device_v2.device', name=fx.device, list=d.list, tab='history') }}">Open it on {{ fx.device }}'s History</a>{% endif %}</p>
@@ -614,6 +599,27 @@
     {%- endif %}
     {%- endfor %}
   </div>
+  {%- endif %}{% endset %}
+  {%- set att_ops = att_list | data_ops %}
+  {#- B's filter chips (Stage 5 step 3; the operator's GUI pick of 2026-11-25: C with B's
+      queue): All, then each level with items and Acknowledged, each a link (`?show=`), so a
+      filtered view is an address, a live redraw keeps it and the page reads with no script.
+      Counts are the summary's, of findings. -#}
+  {%- set chips = [('', 'All', a.badge.n if rows else 0), ('danger', 'Critical', counts.danger), ('warning', 'Warnings', counts.warning), ('unknown', 'Unknown', counts.unknown), ('ack', 'Acknowledged', (a.acknowledged or [])|length)] %}
+  {%- if rows or a.acknowledged %}
+  <nav class="att-filters" aria-label="Show">
+    {%- for key, words, n in chips if n or not key or key == show %}
+    <a class="att-filt{{ ' on' if key == show }}" href="{{ url_for(page_ep, show=key or none) }}"{% if key == show %} aria-current="true"{% endif %} data-show="{{ key or 'all' }}">{{ words }}<b>{{ n }}</b></a>
+    {%- endfor %}
+    {%- if att_ops %}<span class="how-head att-how">{{ how(att_ops, these=True) }}</span>{% endif %}
+  </nav>
+  {%- endif %}
+  {%- set shown = namespace(any=false) %}
+  {%- for level in ('danger', 'warning', 'unknown') %}{% if (not show or show == level) and rows|selectattr('level', 'equalto', level)|rejectattr('batch')|list %}{% set shown.any = true %}{% endif %}{% endfor %}
+  {%- if show and show != 'ack' and not shown.any %}
+  <p class="muted att-filt-none" data-show-none>{{ {'danger': 'Nothing is critical now.', 'warning': 'No warning now.', 'unknown': 'Nothing is unknown now.'}[show] }} <a href="{{ url_for(page_ep) }}">Show all</a></p>
+  {%- endif %}
+  {%- if rows and show != 'ack' %}{{ att_list }}
   {%- elif not rows %}
   <p class="att-clear">{{ icon('check', 16) }} {{ 'Every one of its checks answered, and none reports anything a person must do.' if view == 'system' else ('Every source answered, and none reports anything a person must do on ' ~ a.network ~ '.' if a.elsewhere else 'Every source answered and none reports anything a person must do.') }}</p>
   {%- endif %}

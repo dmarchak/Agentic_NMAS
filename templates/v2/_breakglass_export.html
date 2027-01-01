@@ -45,13 +45,13 @@
   <div class="op-ft">
     <p class="op-note">{{ p.confirm.effect }} {{ p.confirm.statement }} Bound to this preview ({{ t.select_data.hash }}): if {{ list_name }}'s credentials change before you confirm, nothing is built.</p>
     <span class="op-act"><button type="button" class="btn btn-danger op-confirm" data-op="breakglass-export"
-            x-on:click="confirm" x-bind:disabled="blocked" x-text="label" disabled>The passphrase needs 12 characters or more</button>{{ how('breakglass-export', compact=True, op='the export') }}</span>
+            x-on:click="confirm" x-bind:disabled="blocked" x-text="label" disabled>The passphrase needs 12 characters or more</button></span>
   </div>
   <p class="bg-refused" x-bind:hidden="noError" x-text="error" hidden></p>
   {%- else %}
   <div class="op-ft">
     <p class="op-note">Not available: {% if not p.confirm.may %}{{ p.confirm.statement }}{% else %}{{ t.why_not or prog.none }}{% endif %}. Nothing was built.</p>
-    <span class="op-act"><a class="btn" href="{{ url_for('v2.credentials', list=list_name, open='export') }}">Preview it again</a>{{ how('breakglass-export', compact=True, op='the export') }}</span>
+    <span class="op-act"><a class="btn" href="{{ url_for('v2.credentials', list=list_name, open='export') }}">Preview it again</a></span>
   </div>
   {%- endif %}
 </section>

@@ -42,7 +42,7 @@
       <label class="sc-f">Minutes (1 to {{ c.max }})<input type="number" name="minutes" id="fd-minutes" min="1" max="{{ c.max }}" step="1" value="{{ c.minutes }}"{{ invalid('minutes', 'fd-minutes') }}>{{ refused('minutes', 'fd-minutes') }}</label>
       <label class="sc-f">Reason (optional)<input type="text" name="reason" maxlength="200" autocomplete="off" value="{{ c.reason }}"></label>
       </div>
-      <p class="op-act"><button type="submit" class="btn btn-primary" data-op="fault-drill" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Declare the drill</span><span class="op-busy">Declaring…</span></button>{{ how('fault-drill', compact=True, op='a fault drill') }}</p>
+      <p class="op-act"><button type="submit" class="btn btn-primary" data-op="fault-drill" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Declare the drill</span><span class="op-busy">Declaring…</span></button></p>
     </form>
     {%- endif %}
   </div></div>

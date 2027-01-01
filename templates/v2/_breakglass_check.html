@@ -25,7 +25,7 @@
     </table>
     {%- set cannot = c.devices | selectattr('state', 'in', ['differs', 'missing']) | map(attribute='device') | list %}
     {%- if cannot or c.key != 'current' %}
-    <p>This copy cannot recover {{ (cannot | join(', ')) if cannot else 'the stored secrets: its key is not the one in use' }}. <a data-op="breakglass-export" href="{{ url_for('v2.credentials', list=list_name, open='export') }}">Export the record again…</a>{{ how('breakglass-export', compact=True, op='the export') }}</p>
+    <p>This copy cannot recover {{ (cannot | join(', ')) if cannot else 'the stored secrets: its key is not the one in use' }}. <a data-op="breakglass-export" href="{{ url_for('v2.credentials', list=list_name, open='export') }}">Export the record again…</a></p>
     {%- else %}<p>This copy recovers every device in {{ list_name }} and the stored secrets.</p>{% endif %}
     {%- if not c.recorded %}<p class="bg-refused">This check was NOT recorded: its record could not be written.</p>{% endif %}</div></div>
   {%- else %}
@@ -37,7 +37,7 @@
       <label><span class="muted small">Its passphrase</span><input type="password" name="passphrase" autocomplete="off" required></label>
       <p class="muted small">The tool opens it in memory, compares each credential with the one in use now, and discards both. Recorded: who, when, the file's sha256, and the verdict per device; no credential.</p></div></div>
     <div class="op-ft"><p class="op-note">Nothing on a device or in the stores changes.</p>
-      <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="breakglass-export" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Check it</span><span class="op-busy">Opening it in memory and comparing…</span></button>{{ how('breakglass-export', 'check', compact=True, op='the check') }}</span></div>
+      <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="breakglass-export" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Check it</span><span class="op-busy">Opening it in memory and comparing…</span></button></span></div>
   </form>
   {%- endif %}
 </section>

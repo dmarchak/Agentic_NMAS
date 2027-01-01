@@ -87,7 +87,7 @@
     <input type="hidden" name="plan" value="{{ c.plan }}">{% if c.card != 'plan-card' %}<input type="hidden" name="card" value="{{ c.card }}">{% endif %}{% if A.call_id %}<input type="hidden" name="answer" value="{{ A.call_id }}">{% endif %}<input type="hidden" name="params" value="{{ c.params_json }}">
     <label class="heal-field" for="{{ c.card }}-why">Reason (recorded with the plan and each step)<input id="{{ c.card }}-why" name="reason" type="text" autocomplete="off" placeholder="at least three words, recorded with your name" value="{{ c.reason or '' }}"></label>
   </div>
-  <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-post="{{ url_for('plans_v2.approve', list=c.list) }}" hx-vals='{"hash": "{{ P.hash }}"}' hx-include="#{{ c.card }}-form" hx-target="#{{ c.card }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs these {{ P.steps | length }} steps in order as you, with your reason, bound to {{ P.hash }}"{{ gate('confirm') }}><span class="op-idle">Approve the plan on {{ c.list }}: {{ P.title }}</span><span class="op-busy">Starting the plan…</span></button>{{ how('plans', compact=True, op='a plan') }}</span></div>
+  <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-post="{{ url_for('plans_v2.approve', list=c.list) }}" hx-vals='{"hash": "{{ P.hash }}"}' hx-include="#{{ c.card }}-form" hx-target="#{{ c.card }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs these {{ P.steps | length }} steps in order as you, with your reason, bound to {{ P.hash }}"{{ gate('confirm') }}><span class="op-idle">Approve the plan on {{ c.list }}: {{ P.title }}</span><span class="op-busy">Starting the plan…</span></button>{{ how(['plans', 'assistant'], compact=True) }}</span></div>
   {%- if A.others %}
   {#- Ask another model… (board assistant-chat I): the same question and place asked again
       through the chat's one ask (routes/assistant_v2.ask with *again* and *model*), on a model
@@ -104,7 +104,7 @@
       <option value="{{ m.model }}" title="{{ m.price.input | usd }} in, {{ m.price.output | usd }} out, per million tokens">{{ m.words | replace('Claude ', '') }}{{ ' · default' if m.pinned else ' · ' ~ m.times ~ '× the cost' }}</option>
       {%- endfor %}
     </select>
-    <span class="op-act">{{ ai.mark(aic) }} <button type="submit" class="btn btn-small" data-op="assistant" hx-disabled-elt="this"{{ ai.attrs(aic, 'configure') }} title="Asks the same question, with what this answer was looking at, on the model chosen: one more recorded call on your press. Its answer and its plan come below this one; this plan stays as it is, and neither is approved by asking."><span class="op-idle">Ask another model…</span><span class="op-busy">Asking…</span></button>{{ how('assistant', 'again', compact=True, op='Ask another model') }}</span>
+    <span class="op-act">{{ ai.mark(aic) }} <button type="submit" class="btn btn-small" data-op="assistant" hx-disabled-elt="this"{{ ai.attrs(aic, 'configure') }} title="Asks the same question, with what this answer was looking at, on the model chosen: one more recorded call on your press. Its answer and its plan come below this one; this plan stays as it is, and neither is approved by asking."><span class="op-idle">Ask another model…</span><span class="op-busy">Asking…</span></button></span>
     {{ ai.reason(aic) }}
   </form>
   {%- endif %}

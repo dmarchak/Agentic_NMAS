@@ -47,7 +47,7 @@
     <p class="op-note">{{ c.effect }} Bound to this preview: if {{ c.host }}'s intent moves before you confirm, nothing is committed.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="revert-retry"
             hx-post="{{ url_for('device_v2.revert_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "sha": c.confirm.sha, "hash": c.confirm.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Revert ' ~ c.chosen ~ ' on ' ~ c.host) }}</span><span class="op-busy">Computing the revert again and committing it…</span></button>{{ how('revert-retry', compact=True, op='revert') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "sha": c.confirm.sha, "hash": c.confirm.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Revert ' ~ c.chosen ~ ' on ' ~ c.host) }}</span><span class="op-busy">Computing the revert again and committing it…</span></button></span>
     {%- else %}
     <p class="op-note">Not available: {% for g in c.failing %}{{ g.name }}{% if g.detail %} ({{ g.detail }}){% endif %}{{ '; ' if not loop.last }}{% else %}{{ c.none or 'nothing to revert' }}{% endfor %}.{% if c.held %} This preview reads again when that operation finishes, if the tool runs it.{% endif %} Nothing is queued.</p>
     {%- endif %}
@@ -56,18 +56,18 @@
 {%- elif c.state == 'result' %}
 <section class="op-card op-{{ c.level }}" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">Revert on {{ c.host }} {{ badge('Block still stands' if c.standing else c.words, c.level) }}</h2>
-    <div class="op-hd-actions">{{ how('revert-retry') }}{{ close_button('Close') }}</div></div>
+    <div class="op-hd-actions">{{ how(['revert-retry', 'deploy', 'restore-intent']) }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div><p>{{ c.summary }}</p>
     {%- for s in c.checks %}{% if s %}<p>{{ s }}</p>{% endif %}{% endfor %}
     {%- for d in c.did_not %}<p><strong>{{ d[0] | upper }}{{ d[1:] }}</strong></p>{% endfor %}</div></div>
   {%- if c.standing %}
   <div class="op-part"><h3>What next</h3><div class="op-next">
-    <div><button type="button" class="btn" data-op="revert-retry" data-next-acts="revert" hx-get="{{ url_for('device_v2.revert', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Revert another commit…</button>{{ how('revert-retry', compact=True, op='revert') }}</div>
-    <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
+    <div><button type="button" class="btn" data-op="revert-retry" data-next-acts="revert" hx-get="{{ url_for('device_v2.revert', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Revert another commit…</button></div>
+    <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button></div>
   </div></div>
   {%- elif c.may_still_run %}
   <div class="op-part"><h3>What next</h3><div class="op-next">
-    <div><button type="button" class="btn" data-op="restore-intent" data-next-acts="restore_intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Restore intent…</button>{{ how('restore-intent', compact=True, op='Restore intent') }}<span class="muted">to make {{ c.host }} run exactly its intent, if it still runs the change</span></div>
+    <div><button type="button" class="btn" data-op="restore-intent" data-next-acts="restore_intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Restore intent…</button><span class="muted">to make {{ c.host }} run exactly its intent, if it still runs the change</span></div>
   </div></div>
   {%- endif %}
   <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p><p class="muted">{{ c.not_watched }}</p></div></div>

@@ -8,9 +8,9 @@
     <p class="sub">{{ list_name }}: each device's status, address, platform and intent state, read from what the app already keeps.</p>
   </div>
   <div class="page-actions">
-    <a class="btn" data-op="onboard" href="{{ url_for('onboard_v2.new', list=list_name) }}" hx-get="{{ url_for('onboard_v2.new', list=list_name) }}" hx-target="#onboard-add" hx-swap="outerHTML">Add device…</a>{{ how('onboard') }}
+    <a class="btn" data-op="onboard" href="{{ url_for('onboard_v2.new', list=list_name) }}" hx-get="{{ url_for('onboard_v2.new', list=list_name) }}" hx-target="#onboard-add" hx-swap="outerHTML">Add device…</a>{{ how(['onboard', 'adopt']) }}
     <a class="btn" href="{{ url_for('onboard_v2.page', list=list_name) }}" title="The devices asking for an address on the ZTP segment that no reservation or onboarding names">Discovered devices</a>
-    <a class="btn" data-op="adopt" href="{{ url_for('adopt_v2.new', list=list_name) }}" hx-get="{{ url_for('adopt_v2.new', list=list_name) }}" hx-target="#adopt-card" hx-swap="outerHTML">Adopt a device…</a>{{ how('adopt') }}
+    <a class="btn" data-op="adopt" href="{{ url_for('adopt_v2.new', list=list_name) }}" hx-get="{{ url_for('adopt_v2.new', list=list_name) }}" hx-target="#adopt-card" hx-swap="outerHTML">Adopt a device…</a>
   </div>
 </div>
 <div id="ip-panel" hx-get="{{ url_for('operations.in_flight', view='panel') }}" hx-trigger="load, nmas:in_progress from:body, nmas:device_holds from:body, nmas:device_progress from:body" hx-swap="innerHTML"></div>

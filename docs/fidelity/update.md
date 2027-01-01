@@ -11,7 +11,8 @@ updater not installed in the test's folder (so four of the eleven checks do not 
 running commit no repository holds (so whether a host step is owed cannot be read).
 Compared 2026-12-29.
 Templates compared: templates/v2/update.html, templates/v2/_update.html
-Templates sha256: `da8f0411e7b0df27e0ef2016597e5030cefb83c1ab3106902fd48744695ee978`
+Compared again 2027-01-01 (C4738, the operator's "One per card"; board how-per-card, self-signed): the cards this screen draws without a header link keep one "How does this work?" each. It is the card's link in words, beside its button as before, and where the card offers more than one operation it names them all (opened, the side panel lists them). The (i) beside each of the card's other buttons is gone. A **deviation** from the boards these screens were built to; each region is otherwise as it was (log: Board how-per-card, one link per card). Compared by the templates' diff and tests/test_manual.py's per-card rule, not by new shots. Templates sha256 before: `da8f0411e7b0df27e0ef2016597e5030cefb83c1ab3106902fd48744695ee978`.
+Templates sha256: `41ecce9a2eb11300b686138d93b33863c4fb12466e98f4c9df326219adc495e7`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

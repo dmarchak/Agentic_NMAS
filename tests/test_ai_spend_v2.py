@@ -507,7 +507,11 @@ def test_a_day_cap_row_draws_open_the_spend_panel_and_how_it_clears(spend):
     assert "AI spend is at 83% of the day cap ($1.25 of $1.50)" in text
     assert "Clears when the day ends (the day cap's midnight)" in text
     assert OPEN_PANEL in body
-    assert 'data-manual="getting-started#ai-spend"' in body, "its How does this work?"
+    # Premise corrected (C4738, "One per card"; board how-per-card's C): the row carries no
+    # link of its own; the filter strip's one link names the page its control opens.
+    assert "how-link" not in body
+    strip = html.split('class="att-filters"', 1)[1].split("</nav>", 1)[0]
+    assert re.search(r'data-manual="[^"]*\bgetting-started\b', strip), "its How does this work?"
     # The one control: on the row's line (board NA-R's primary action) and under What to do.
     assert body.count("<a class=\"btn") == 2, "the day cap's row has the one control, twice"
     assert body.count('data-ai-open href="#nmas-ai-panel">Open the spend panel</a>') == 2

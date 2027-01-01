@@ -80,7 +80,7 @@
       {%- else %}
       <input type="hidden" name="confirm" value="{{ cf.confirm }}">
       {%- endif %}
-      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="installation-settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Save with no cap' if cf.kind == 'no_cap' else 'Save ' ~ cf.new_words ~ ' a day' }}</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'ai-cap', compact=True, op='changing the day cap') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="installation-settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{{ 'Save with no cap' if cf.kind == 'no_cap' else 'Save ' ~ cf.new_words ~ ' a day' }}</span><span class="op-busy">Saving…</span></button></span>
       <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab=s.tab) }}" hx-get="{{ url_for('settings_v2.install_card', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML">Cancel</a>
     </form></div></div>
   {%- endif %}
@@ -110,7 +110,7 @@
       <span class="set-origin">Recommended: the provider's own limit still holds if Mercury's count is ever wrong. Mercury cannot read it, so you say so. Change the cap per day below.</span></div>
     <label for="ai-reason">4. Allow hosted AI</label>
     <div class="set-inline"><input id="ai-reason" name="reason" type="text" required minlength="{{ k.reason_bounds[0] }}" maxlength="{{ k.reason_bounds[1] }}" placeholder="why this installation may send data to a hosted model" autocomplete="off">
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if k.secret_set %}{{ gate('configure') }}{% else %} disabled title="No API key is stored: step 1"{% endif %}><span class="op-idle">Allow</span><span class="op-busy">Allowing…</span></button>{{ how('installation-settings', 'ai-allow', compact=True, op='allowing hosted AI') }}</span></div>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if k.secret_set %}{{ gate('configure') }}{% else %} disabled title="No API key is stored: step 1"{% endif %}><span class="op-idle">Allow</span><span class="op-busy">Allowing…</span></button></span></div>
   </form>
   {%- endif %}
   <form class="set-form" id="form-{{ k.name }}" method="post" action="{{ url_for('settings_v2.install_save', name=k.name) }}"
@@ -152,7 +152,7 @@
     {%- if k.writes %}
     <span class="set-label">Writes allowed</span>
     <div><span class="set-inline">{%- if k.writes.on %}{{ badge('on', 'ok') }}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_writes_off') }}" hx-target="#card-netbox" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('installation-settings', 'writes-off', compact=True, op='turning NetBox writes off') }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_writes_off') }}" hx-target="#card-netbox" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button></span>
       {%- else %}{{ badge('off', 'neutral') }}{% endif %}</span>
       {%- if k.writes.on %}
       <span class="set-origin">the master switch for every network's NetBox writes; turned on by confirming an authorised NetBox write, never from this card</span>
@@ -163,7 +163,7 @@
     {%- if k.hosted %}
     <span class="set-label">Hosted AI</span>
     <div>{%- if k.hosted.allowed %}<span class="set-inline">{{ badge('allowed', 'ok') }}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_ai_off') }}" hx-target="#card-ai" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('installation-settings', 'ai-off', compact=True, op='turning hosted AI off') }}</span></span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_ai_off') }}" hx-target="#card-ai" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button></span></span>
       <span class="set-origin">allowed by {{ k.hosted.by | people }} {{ stamp(k.hosted.at) }}: “{{ k.hosted.reason }}”</span>
       {%- else %}{{ badge('off', 'neutral') }}
       <span class="set-origin">every call is refused until a person allows hosted AI, in the four steps above; who, when and why are recorded</span>
@@ -179,10 +179,10 @@
           disabled with its reason while hosted AI cannot answer; Save, Replace… and Allow
           beside it need no AI and stay usable. -#}
       {%- set aic = ai_control('ai_card_test') %}
-      <span class="op-act">{{ ai.mark(aic) }} <button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_test', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests what is saved, not what is typed: Save first"{{ ai.attrs(aic, 'configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button>{{ how('installation-settings', 'test', compact=True, op='testing ' ~ named) }}</span>
+      <span class="op-act">{{ ai.mark(aic) }} <button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_test', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests what is saved, not what is typed: Save first"{{ ai.attrs(aic, 'configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button></span>
       {{- ai.reason(aic) }}
       {%- elif s.integration or s.test %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_test', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests what is saved, not what is typed: Save first"{{ gate('configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button>{{ how('installation-settings', 'test', compact=True, op='testing ' ~ named) }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_test', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests what is saved, not what is typed: Save first"{{ gate('configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button></span>
       {%- endif %}
       {%- if s.note %}<span class="muted small">{{ s.note }}</span>{% endif %}
     </div>

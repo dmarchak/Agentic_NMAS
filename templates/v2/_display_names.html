@@ -47,7 +47,7 @@
             <label for="dn-{{ r.key }}">Shown as</label>
             <input id="dn-{{ r.key }}" name="name" type="text" value="{{ typed if refused and typed_for == r.key else r.set }}" placeholder="{{ r.default }}" title="At most {{ dn.max }} printable characters, no “@”, and no name another person has">
             <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="installation-settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'display-names', compact=said.how, op='a display name' if said.how else '') }}{% set said.how = true %}</span>
-            <span class="op-act"><button type="submit" name="use_default" value="1" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if not r.set %} disabled title="Already the default: {{ r.default }}"{% else %} title="Returns to the default: {{ r.default }}"{{ gate('configure') }}{% endif %}><span class="op-idle">Use the default</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'display-names', compact=True, op='the default name') }}</span>
+            <span class="op-act"><button type="submit" name="use_default" value="1" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if not r.set %} disabled title="Already the default: {{ r.default }}"{% else %} title="Returns to the default: {{ r.default }}"{{ gate('configure') }}{% endif %}><span class="op-idle">Use the default</span><span class="op-busy">Saving…</span></button></span>
           </form>
         </details>
         {%- endif %}

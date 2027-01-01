@@ -22,7 +22,7 @@
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='retire', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML" hx-include="find .op-form"{% endif %}>
   <div class="op-hd"><h2 id="op-title">Retire {{ c.host }} from management</h2>
-    <div class="op-hd-actions">{{ how('retire') }}{{ close_button('Cancel') }}</div></div>
+    <div class="op-hd-actions">{{ how(['retire', 'breakglass-export']) }}{{ close_button('Cancel') }}</div></div>
   {#- C2992 (the operator, the Lab 9 sitting, 2026-11-10: "the button should say what it
       does"): before anything else, that nothing is sent to the device, what changes in
       Mercury's records and in NetBox's record, and what survives and where. From the plan. -#}
@@ -58,14 +58,14 @@
   {%- endcall %}
   {%- if c.breakglass_failing %}
   <div class="op-part"><h3>What next</h3><div>
-    <p><a class="btn" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=c.list, open='export') }}">Export {{ c.list }}'s emergency access backup on Credentials…</a>{{ how('breakglass-export', compact=True, op='the export') }}</p></div></div>
+    <p><a class="btn" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=c.list, open='export') }}">Export {{ c.list }}'s emergency access backup on Credentials…</a></p></div></div>
   {%- endif %}
   <div class="op-ft">
     {%- if c.may %}
     <p class="op-note">{{ c.effect }} Bound to plan <span class="mono">{{ c.hash }}</span>: if the plan moves before you confirm, nothing is done.</p>
     <span class="op-act"><button type="button" class="btn btn-danger op-confirm" data-op="retire"
             hx-post="{{ url_for('device_v2.retire_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash, "reason": c.reason} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Retire ' ~ c.host) }}</span><span class="op-busy">Planning again and retiring, step by step…</span></button>{{ how('retire', compact=True, op='retirement') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash, "reason": c.reason} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Retire ' ~ c.host) }}</span><span class="op-busy">Planning again and retiring, step by step…</span></button></span>
     {%- elif c.breakglass_failing %}
     <p class="op-note">Refused until the emergency access backup holds {{ c.host }}'s current credential: retiring removes the only other copy. Nothing is queued.</p>
     {%- else %}

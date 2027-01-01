@@ -33,10 +33,10 @@
       <td>{% if r.host_key.state == 'refused' %}{{ badge('refused', 'danger', title='Answered with ' ~ r.host_key.refused ~ '; Mercury holds ' ~ r.host_key.fingerprint) }}{% elif r.host_key.state == 'held' %}<span class="small" title="{{ r.ssh_host }} port {{ r.ssh_port }}">{% if r.host_key.type %}{{ r.host_key.type }} {% endif %}<span class="fp" data-fingerprint>{{ r.host_key.fingerprint }}</span></span>{% elif r.host_key.state == 'unreadable' %}{{ badge('unreadable', 'danger', title=r.host_key.error) }}{% elif r.ssh_host %}<span class="muted small">kept on first contact</span>{% else %}<span class="muted small">no SSH</span>{% endif %}</td>
       <td class="small">{{ rec.by | people }} {{ stamp(rec.at) }}</td>
       <td class="nowrap">
-        <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form', port=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Edit…</button>{{ how('installation-settings', 'console-servers', compact=True, op='a port record') }}</span>
-        <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_remove_form', port_id=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Remove…</button>{{ how('installation-settings', 'console-servers', compact=True, op='removing a port record') }}</span>
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form', port=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Edit…</button></span>
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_remove_form', port_id=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Remove…</button></span>
         {%- if r.ssh_host and r.host_key.state in ('held', 'refused') %}
-        <span class="op-act"><button type="button" class="btn btn-small{{ ' btn-primary' if r.host_key.state == 'refused' }}" data-op="rekey" hx-post="{{ url_for('console_servers_v2.rekey_preview', port_id=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML" hx-disabled-elt="this"><span class="op-idle">Accept new host key…</span><span class="op-busy">Reading its key…</span></button>{{ how('rekey', 'console-server', compact=True, op="a console server's re-key") }}</span>
+        <span class="op-act"><button type="button" class="btn btn-small{{ ' btn-primary' if r.host_key.state == 'refused' }}" data-op="rekey" hx-post="{{ url_for('console_servers_v2.rekey_preview', port_id=r.id) }}" hx-target="#cs-op" hx-swap="innerHTML" hx-disabled-elt="this"><span class="op-idle">Accept new host key…</span><span class="op-busy">Reading its key…</span></button></span>
         {%- endif %}</td>
     </tr>
     {%- endfor %}
@@ -48,11 +48,11 @@
   <h3 class="set-label">In NetBox, with no record</h3>
   <ul class="op-list">
     {%- for u in cs.unset %}
-    <li>{{ u.server }} <span class="mono">{{ u.name }}</span> <span class="faint small">id {{ u.id }}</span> <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form', port=u.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Set up…</button>{{ how('installation-settings', 'console-servers', compact=True, op='a port record') }}</span></li>
+    <li>{{ u.server }} <span class="mono">{{ u.name }}</span> <span class="faint small">id {{ u.id }}</span> <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form', port=u.id) }}" hx-target="#cs-op" hx-swap="innerHTML">Set up…</button></span></li>
     {%- endfor %}
   </ul>
   {%- endif %}
-  <div class="set-foot"><span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form') }}" hx-target="#cs-op" hx-swap="innerHTML">Add a port record…</button>{{ how('installation-settings', 'console-servers', op='a port record') }}</span>
+  <div class="set-foot"><span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-get="{{ url_for('console_servers_v2.port_form') }}" hx-target="#cs-op" hx-swap="innerHTML">Add a port record…</button>{{ how(['installation-settings', 'rekey']) }}</span>
     <span class="muted small">A console server's own device and port are made in NetBox first.</span></div>
 </section>
 <section class="card set-card" aria-labelledby="h-cs-keys">

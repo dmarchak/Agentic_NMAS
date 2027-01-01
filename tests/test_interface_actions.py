@@ -198,11 +198,10 @@ class TestTheScreen:
             assert pressed == {"up": ["Up"], "shut": ["Shut"]}.get(admin, []), (n, admin, pressed)
         assert 'data-family="ipv4">10.255.1.21 255.255.255.255' in rows["Loopback0"]
         assert 'data-family="ipv6">2001:DB8:1::21/128' in rows["Loopback0"]
-        # One (i) beside each action and one beside each row's switch, and the card's own "How
-        # does this work?" in words beside its heading (C503: once per card).
-        assert card.count('data-manual="plans#interface-actions"') == sum(
-            len([a for a in v if a not in ("shut", "no_shut")]) for v in acts.values()) + \
-            len(rows) + 1
+        # Premise corrected (C4738, "One per card"): the card's one "How does this work?", in
+        # words beside its heading; no (i) beside each action or each row's switch.
+        assert card.count('data-manual="plans#interface-actions"') == 1
+        assert card.count('class="how-link') == 1
         assert _head(host["repo"]) == before, "drawing the card commits nothing"
 
     def test_edit_description_opens_its_form_filled_from_intent(self, host):  # noqa: F811
