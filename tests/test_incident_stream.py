@@ -400,8 +400,8 @@ class TestWhatTheRowKeptIsOnThePage:
 # ── In a real browser, at 1280 px ──────────────────────────────────────────────────────────
 
 SETTLED = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
-#: What to do as the browser shows it: each visible primary button's words and place, the (i)
-#: beside it, the card under it, every section's state, and whether the page scrolls sideways.
+#: What to do as the browser shows it: each visible primary button's words and place, the card's
+#: one "How does this work?", the card under it, every section's state, and whether the page scrolls sideways.
 SEEN = r"""
 var todo = document.querySelector('#inc-bluf');
 function box(e) { var r = e.getBoundingClientRect();    // its place on the page, scroll apart
@@ -409,7 +409,9 @@ function box(e) { var r = e.getBoundingClientRect();    // its place on the page
           Math.round(r.width), Math.round(r.height)]; }
 var prim = Array.from(todo.querySelectorAll('.btn-primary')).filter(
   function (e) { return e.checkVisibility(); });
-var how = todo.querySelector('.inc-act > .how-link');
+// Premise corrected (C4738, "One per card"): the card's one "How does this work?" sits at
+// its top (`.inc-how`), no longer beside the action's button.
+var how = todo.querySelector('.inc-how .how-link');
 // C3501: the action's card is the modal it opens (`inc-open-<incident>`), drawn over the page.
 var card = document.querySelector('dialog[id^="inc-open-"]');
 var opener = card ? document.querySelector('[data-modal-open="' + card.id + '"]') : null;
@@ -471,7 +473,7 @@ def test_the_button_is_pressed_and_its_card_opens_as_its_modal_in_a_real_browser
                        f"[name=reason]') && {SETTLED}", 20)
             after = json.loads(b.js(SEEN))
             # The card is read and drawn in its modal beside the button, never over it; the
-            # button and the (i) beside it are where they were (docs/UI_RULES.md, "No control
+            # button and the card's one link are where they were (docs/UI_RULES.md, "No control
             # moves when its own result appears").
             assert after["primaries"][0] == [words, at], (before["primaries"],
                                                           after["primaries"])
