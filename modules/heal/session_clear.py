@@ -126,6 +126,42 @@ def reads_for(peer: str) -> dict:
                 peer=peer)}
 
 
+def diagnosis_read(diagnosis: dict, device: str, command: str) -> str:
+    """The reference (`diagnose.ref`'s ``read:<run>:<host>:<command>``) of the diagnosis's own
+    read of *command* on *device*, named in its first hypothesis's evidence, or "" when none
+    is named (C2737). A peer's IPv6 address holds colons, so the reference splits at most three
+    times: the run and the host hold none."""
+    hyps = (diagnosis or {}).get("hypotheses") or []
+    for e in (hyps[0].get("evidence") or []) if hyps else []:
+        ref = str((e or {}).get("read") or "")
+        parts = ref.split(":", 3)
+        if len(parts) == 4 and parts[0] == "read" and parts[2] == device and parts[3] == command:
+            return ref
+    return ""
+
+
+def first_read(src, pick: dict, variant: str) -> dict:
+    """The first of a clear's two reads of its neighbour: the diagnosis's stored answer
+    (*pick*'s ``read_ref``, `diagnosis_read`'s), parsed again by `privileged.bgp_session`,
+    the parser the decision's fresh read takes, so a stored answer reading Established, or one
+    no longer held, refuses a hard clear at the plan (C2737). A diagnosis naming no such read
+    is taken at its word, and its words say so."""
+    from modules.nsot import privileged
+
+    ref, said = pick.get("read_ref") or "", pick.get("hypothesis") or "its first"
+    if not ref:
+        return {"read": True, "established": variant == "soft",
+                "state": f"as the diagnosis read it ({said}; it names no stored read)"}
+    try:
+        text, why = src.stored(ref), "its run or its answer is no longer held"
+    except (OSError, ValueError) as exc:
+        text, why = None, f"{type(exc).__name__}: {exc}"
+    if text is None:
+        return {"read": False, "established": False, "source": ref,
+                "state": f"the diagnosis's stored read could not be opened ({why})"}
+    return dict(privileged.bgp_session(text), source=ref)
+
+
 def policy_reason(network: str, variant: str, peer: str, policy: dict) -> str:
     """The policy's reason for a clear, in its Tier 2 record (as a person's reason is)."""
     return (f"self-healing on {network}: a {variant} clear of BGP neighbour {peer}, one named "
@@ -187,6 +223,18 @@ class Sources:
         from modules.heal import bounce
 
         return bounce.manager_toward(address)
+
+    def stored(self, ref: str):
+        """The masked answer the reads store keeps for *ref* (`diagnose.ref`'s
+        ``read:<run>:<host>:<command>``), or None when its run or its answer is not held
+        (C2737: the first of the two reads, parsed again)."""
+        from modules.nsot import reads
+
+        _read, run_id, host, command = ref.split(":", 3)
+        rec = reads.get(self.network, run_id) or {}
+        got = ((rec.get("results") or {}).get(host) or {}).get("answers") or []
+        a = next((a for a in got if a.get("command") == command), None)
+        return a.get("answer") if a and a.get("answer") is not None else None
 
     def read(self, host: str, commands: list) -> dict:
         """``{command: answer}`` for the commands answered, ``{"_why": why}`` when none was;
@@ -260,6 +308,10 @@ def consider(network: str, incident_id: str, diagnosis: dict, *, now: float = No
     pick = diagnose.action_for(diagnosis or {})
     if pick["state"] != "chosen" or pick["kind"] not in KINDS:
         return {"state": "none", "decision": None, "words": pick.get("words") or ""}
+    at = pick.get("at") or {}
+    if at.get("peer"):
+        pick = dict(pick, read_ref=diagnosis_read(diagnosis, at.get("host") or "",
+                                                  reads_for(str(at["peer"]))["session"]))
     src = sources or Sources(network)
     try:
         made = decide(network, incident_id, pick, now=now, sources=src)
@@ -376,10 +428,8 @@ def decide(network: str, incident_id: str, pick: dict, *, now: float, sources) -
                      + (f" ({got['_why']})" if "_why" in got else "")), "guards",
            reads=fresh_reads([(device, cmds, got)], _iso(now)))
     fresh = privileged.bgp_session(got.get(rd["session"], ""))
-    # The first of the two reads is the diagnosis's: its rule fires only on a session it read
-    # not Established (a hard clear's) or Established (a soft clear's).
-    first = {"read": True, "established": variant == "soft",
-             "state": f"as the diagnosis read it ({pick.get('hypothesis') or 'its first'})"}
+    # The first of the two reads is the diagnosis's, its stored answer parsed again (C2737).
+    first = first_read(src, pick, variant)
     facts = {"13a": actions.g13a_fresh(
         kind, {"holds": True, "words": pick.get("words") or "the diagnosis's first hypothesis"},
         actions.precondition(kind, {"established": fresh["established"],

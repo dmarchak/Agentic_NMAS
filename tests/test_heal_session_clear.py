@@ -385,7 +385,8 @@ class Src:
     the act's session on a `Device` whose reads answer by command."""
 
     def __init__(self, *, m=None, answers=None, rows=(), planned=None, manager=(MANAGER, ""),
-                 dev=None, clock=None, window=None, intents_=None):
+                 dev=None, clock=None, window=None, intents_=None, stored=None):
+        self.stored_answers = dict(stored or {})
         self.clock_ = clock or Clock()
         self.clock, self.sleep = self.clock_.time, self.clock_.sleep
         self._mode, self._rows, self._planned = m or mode(), list(rows), planned
@@ -418,6 +419,9 @@ class Src:
 
     def manager_toward(self, address):
         return self._manager
+
+    def stored(self, ref):
+        return self.stored_answers.get(ref)
 
     def read(self, host, commands):
         self.reads.append((host, list(commands)))
@@ -611,6 +615,70 @@ class TestTheDecision:
         assert d["program"] == [f"clear bgp ipv6 unicast {PEER6}"]
         assert src.reads[-1] == ("r4", [f"show bgp ipv6 unicast neighbors {PEER6}",
                                         f"show ipv6 route {MANAGER6}"])
+
+
+RUN = "20261107T120000000000Z-" + "a" * 32
+NEIGHBOUR = {PEER: f"show ip bgp neighbors {PEER}",
+             PEER6: f"show bgp ipv6 unicast neighbors {PEER6}"}
+
+
+def naming(peer, ref):
+    """The test diagnosis, its first hypothesis's evidence naming *ref*, as the BGP rule names
+    the neighbour read it parsed (`diagnose._r_bgp_not_established`)."""
+    h = dict(diagnosis(peer)["hypotheses"][0],
+             evidence=[{"read": ref, "line": "BGP state = Active", "intent": ""}])
+    return {"hypotheses": [h]}
+
+
+class TestTheFirstReadIsParsedAgain:
+    """C2737: the first of a hard clear's two reads is the diagnosis's stored answer, parsed
+    again by the fresh read's parser, never taken on the diagnosis's word; an IPv6 neighbour's
+    reference (its address holding colons) beside an IPv4 one."""
+
+    @pytest.mark.parametrize("peer, manager", [(PEER, MANAGER), (PEER6, MANAGER6)])
+    def test_c2737_a_stored_read_that_is_established_refuses_the_hard_clear(
+            self, stores, measured, peer, manager):
+        ref = ":".join(("read", RUN, "r4", NEIGHBOUR[peer]))
+        text = ESTABLISHED if peer == PEER else ESTABLISHED6
+        d = consider(Src(manager=(manager, ""), stored={ref: text}), naming(peer, ref))[1][-1]
+        assert d["outcome"] == "cant_fix" and d["program"] == [], d
+        assert "session is Established" in d["words"] and "in 1 of the last two" in d["words"], d
+
+    @pytest.mark.parametrize("peer, manager", [(PEER, MANAGER), (PEER6, MANAGER6)])
+    def test_c2737_a_stored_read_that_is_down_is_the_first_of_the_two(
+            self, stores, measured, peer, manager):
+        ref = ":".join(("read", RUN, "r4", NEIGHBOUR[peer]))
+        text = down() if peer == PEER else down(ESTABLISHED6)
+        d = consider(Src(manager=(manager, ""), stored={ref: text}), naming(peer, ref))[1][-1]
+        assert d["outcome"] == "would_heal", d["words"]
+        assert d["clear"]["sessions"][0] == {"state": "Active", "established": False}, d["clear"]
+
+    def test_c2737_a_stored_read_no_longer_held_refuses_the_hard_clear(self, stores, measured):
+        ref = ":".join(("read", RUN, "r4", NEIGHBOUR[PEER]))
+        d = consider(Src(stored={}), naming(PEER, ref))[1][-1]
+        assert d["outcome"] == "cant_fix" and d["program"] == [], d
+        assert "read twice in a row" in d["words"] and "1 such read was made" in d["words"], d
+
+    def test_c2737_another_devices_read_is_not_the_first(self, stores, measured):
+        """A reference naming another device's read of the same command is not this clear's:
+        the diagnosis names none, so it is taken at its word and its words say so."""
+        ref = ":".join(("read", RUN, "r5", NEIGHBOUR[PEER]))
+        src = Src(stored={ref: ESTABLISHED})
+        d = consider(src, naming(PEER, ref))[1][-1]
+        assert d["outcome"] == "would_heal", d["words"]
+        assert "it names no stored read" in d["clear"]["sessions"][0]["state"], d["clear"]
+
+    def test_c2737_the_reads_store_answers_the_reference(self, stores):
+        """`Sources.stored` opens the run the reference names in THE reads store, and answers
+        its command's masked answer; a run or a command it does not hold answers None."""
+        from modules.nsot import reads
+        cmd = NEIGHBOUR[PEER6]
+        reads._write(NET, {"id": RUN, "results": {"r4": {"answers": [
+            {"command": cmd, "answer": ESTABLISHED6}]}}})
+        src = S().Sources(NET)
+        assert src.stored(":".join(("read", RUN, "r4", cmd))) == ESTABLISHED6
+        assert src.stored(":".join(("read", RUN, "r4", NEIGHBOUR[PEER]))) is None
+        assert src.stored(":".join(("read", RUN.replace("a", "b"), "r4", cmd))) is None
 
 
 # ── The act ─────────────────────────────────────────────────────────────────────────────────

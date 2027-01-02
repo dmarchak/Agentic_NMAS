@@ -691,7 +691,9 @@ drawn. It comes in two forms:
 
 - a **hard clear** (`clear ip bgp <neighbour>`, or `clear bgp ipv6 unicast <neighbour>` for an
   IPv6 neighbour), only of a session that was **not Established in two reads in a row**: it had
-  no routes to lose;
+  no routes to lose. The first is the diagnosis's own read of the neighbour, its stored answer
+  parsed again; the second is a fresh read. A stored answer that reads Established, or one no
+  longer held, means no clear;
 - a **soft clear** (the same with `soft`, a route refresh), only of an **Established** session;
   it resets nothing. Nothing chooses it yet: it is for a session receiving fewer routes than
   intent expects, and intent does not yet say how many routes a neighbour should send.
