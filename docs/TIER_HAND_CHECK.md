@@ -7526,3 +7526,27 @@ against tests/test_seed_intent.py and tests/test_device_seed_v2.py (42 tests).
 
 **The result: 9 mutants with the canary, all killed.** The credential, secret, seed and
 resolver tests pass (607, 16 skipped).
+
+## 2027-01-02: importing the device chain opens no application key (C2615), by hand
+
+**What changed:** `modules/device.py`'s `fernet`, which encrypts and decrypts the inventory's
+stored credentials, was `Fernet(load_key())` at import, so importing the module read the
+application key, or created one in a store that held none. It is now `_StoreFernet`, which
+opens the key on its first encrypt or decrypt and keeps it for the process, under a lock.
+
+**The method:** 2027-01-02 ~06:5x UTC, each mutant alone in one scripts/nmas-control copy,
+against tests/test_harness_isolation.py, test_adopt_account.py, test_credential_rotation.py,
+test_credential_check_is_three_valued.py, test_breakglass.py and test_console_keys.py (401 tests).
+
+| Mutant | Result | First tests failing |
+|---|---|---|
+| the key opened at import (the canary: the code before) | killed (1) | importing the device chain opens no key |
+| the key opened when the object is made | killed (1) | the same |
+| encrypt returns its input | killed (3) | a written copy is seen; the inventory row is written; the round trip |
+| decrypt under a fresh key | killed (2) | a written copy is seen; the round trip |
+
+Two mutants were not run, each equivalent by construction: the key opened anew on every call
+(`load_key` returns the one key the store holds, so every answer is the same), and `ttl` not
+passed on (no caller passes one).
+
+**The result: 3 mutants with the canary, all killed.**

@@ -181,6 +181,37 @@ class TestImportingStartsNothing:
         assert out.returncode == 0, out.stderr[-2000:]
         assert out.stdout.strip().splitlines()[-1] == "[]", out.stdout
 
+    def test_c2615_importing_the_device_chain_opens_no_application_key(self, tmp_path):
+        """C2615: `modules.device` built its Fernet at import, so importing it read the
+        application key, or created one in a store that held none. An audit hook in a child on a
+        scratch store that holds a key sees no open of it through the import (`app` included),
+        and sees one at the first encrypt, which also round-trips (the control: the hook sees
+        an open)."""
+        from cryptography.fernet import Fernet
+
+        key = tmp_path / "key.key"
+        key.write_bytes(Fernet.generate_key())
+        key.chmod(0o600)
+        code = ("import logging, os, sys\n"
+                "logging.disable(50)\n"
+                "KEY = os.path.realpath(os.path.join(os.environ['NMAS_DATA_DIR'], 'key.key'))\n"
+                "opened = []\n"
+                "def hook(event, args):\n"
+                "    if event == 'open' and isinstance(args[0], str) \\\n"
+                "            and os.path.realpath(args[0]) == KEY:\n"
+                "        opened.append(event)\n"
+                "sys.addaudithook(hook)\n"
+                "import modules.device as d\n"
+                "import app\n"
+                "print('import', len(opened))\n"
+                "token = d.fernet.encrypt(b'c2615').decode()\n"
+                "print('use', len(opened) > 0, d.decrypt_field(token))\n")
+        env = dict(os.environ, NMAS_DATA_DIR=str(tmp_path))
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
+                             capture_output=True, text=True, timeout=120)
+        assert out.returncode == 0, out.stderr[-2000:]
+        assert out.stdout.strip().splitlines()[-2:] == ["import 0", "use True c2615"], out.stdout
+
     def test_running_the_program_still_starts_them(self):
         """The other direction, structurally: the one call is inside the
         `__main__` block, before the server starts."""

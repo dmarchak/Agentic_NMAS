@@ -24,8 +24,8 @@ from modules import filestore
 
 logger = logging.getLogger(__name__)
 
-# Fernet instance is created once at module import time and used to
-# encrypt/decrypt credential fields stored in the CSV. 
+# The Fernet that encrypts and decrypts the CSV's credential fields opens the application key
+# on its first use, never at import (C2615: `fernet` below).
 
 
 #: Columns of ``devices.csv``, defined once.
@@ -51,7 +51,33 @@ def load_key() -> bytes:
     return read_or_create_fernet_key()
 
 
-fernet = Fernet(load_key())
+class _StoreFernet:
+    """The application key's Fernet, opened on its first encrypt or decrypt and kept for the
+    process (C2615). Importing this module had read the key, or created one in a store that
+    held none, so any script or smoke check that imported the device chain with
+    `NMAS_DATA_DIR` unset opened the checkout's live key. Callers use ``fernet.encrypt`` and
+    ``fernet.decrypt`` as before."""
+
+    def __init__(self):
+        import threading
+        self._fernet = None
+        self._lock = threading.Lock()
+
+    def _opened(self) -> Fernet:
+        if self._fernet is None:
+            with self._lock:
+                if self._fernet is None:
+                    self._fernet = Fernet(load_key())
+        return self._fernet
+
+    def encrypt(self, data: bytes) -> bytes:
+        return self._opened().encrypt(data)
+
+    def decrypt(self, token, ttl=None) -> bytes:
+        return self._opened().decrypt(token, ttl)
+
+
+fernet = _StoreFernet()
 
 
 def decrypt_field(value: str) -> str:
