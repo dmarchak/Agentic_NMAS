@@ -3097,14 +3097,16 @@ def test_tab_intent(monkeypatch, tmp_path):
             b.wait_for(f"return /not saved/.test(document.body.textContent) && {_D_SETTLED}",
                        20)
             _full(b, os.path.join(OUT, "tab-intent-moved-page-1440.png"))
-        # C884: a commit deleting a line r2 holds (Loopback0's description), which a merge-only
-        # deploy keeps: the deploy's lines, and apart, the line only r2 holds with Remove
-        # lines (Mode B)… beside it.
+        # C884: a commit deleting a line r2 holds, which a merge-only deploy keeps: the
+        # deploy's lines, and apart, the line only r2 holds with Remove lines (Mode B)… beside
+        # it. C4730: the line is the s4 uplink's description, which no walk above changes; a
+        # deleted line is named kept only where r2 still holds it (C4305), and the first walk
+        # left Loopback0's description in intent as r2 never held it ("… w390").
         with Browser() as b:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
             b.go(served.url("/v2/device/r2?tab=intent&edit=1"))
             b.wait_for(f"return {checked} && {_D_SETTLED}", 20)
-            b.js(ta + "t.value = t.value.replace(/description: mgmt identity.*/, "
+            b.js(ta + "t.value = t.value.replace(/description: s4 Gi1\\/0 - VLAN 100 CORE.*/, "
                       "\"description: ''\"); " + typed + "; return 1")
             b.wait_for("return !!document.querySelector('#ie-check .ie-keep') && "
                        + _D_SETTLED, 20)
