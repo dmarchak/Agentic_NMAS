@@ -592,6 +592,37 @@ def delete_template_secret(name: str) -> dict:
     return {"ok": True, "existed": existed}
 
 
+def template_secret_entries(names) -> dict:
+    """Each named template secret's stored entry as it is now, its value still sealed, or None
+    for one not stored: what `put_back_template_secrets` returns the store to (C337: a seed
+    whose commit fails keeps none of the secrets it stored). Nothing is decrypted."""
+    store = _load().get("template_secrets") or {}
+    return {name: store.get(name) for name in names}
+
+
+def put_back_template_secrets(before: dict) -> dict:
+    """Return each template secret *before* names to its entry there (from
+    `template_secret_entries`): an entry restored whole, value, kind, owner and age as they were,
+    and one that was not stored removed. ``{"ok", "restored", "removed"}``, names only."""
+    restored, removed = [], []
+    with _lock:
+        data = _load()
+        store = data.setdefault("template_secrets", {})
+        for name, entry in before.items():
+            if entry is None:
+                if store.pop(name, None) is not None:
+                    removed.append(name)
+            else:
+                store[name] = entry
+                restored.append(name)
+        if restored or removed:
+            _save(data)
+    if restored or removed:
+        log.info("credentials: put back template secrets (%d restored, %d removed): %s",
+                 len(restored), len(removed), ", ".join(sorted(restored + removed)))
+    return {"ok": True, "restored": restored, "removed": removed}
+
+
 def list_template_secrets(list_name: str = "") -> list:
     """Names and kinds only — never values. Filtered to *list_name* when given."""
     from modules.config import list_slug

@@ -183,9 +183,12 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
     Holds every confirmed device for the whole apply (C98): a seed that parses
     a golden while a capture or deploy rewrites it would commit intent from a
     half-made state. ONE commit of exactly the seeded files; a failed commit
-    puts each file back as it was committed (C106's rule), and says so."""
+    puts each file back as it was committed (C106's rule), and says so. A seed
+    that does not commit, refused or failed, leaves every secret it stored as
+    the store held it before (C337)."""
     import os
 
+    from modules import credentials
     from modules.nsot import device_ops, hostvars
     from modules.nsot.repo import save_host_vars
 
@@ -197,7 +200,7 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                 for h in confirmations if h not in by_host]
     held, refused = device_ops.acquire_many(list_name, wanted, "start intent from saved config", actor)
     busy = {r["device"]: r["reason"] for r in refused}
-    written, previous = [], {}
+    written, previous, stored = [], {}, {}
     try:
         seeded = []
         for host in wanted:
@@ -218,16 +221,32 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                                  "reason": (f"its saved config, the parse of it or the read-only "
                                             f"account it gets moved since the preview ({confirmations[host]} -> {e['hash']})")})
                 continue
-            secrets = hostvars.store_secrets(e["_host_vars"], host, dry_run=False,
-                                             list_name=list_name)
+            # C337: what the store held under each key this seed writes, so a seed that does
+            # not commit leaves the store as it found it (the device is held, so no other
+            # writer of its keys runs meanwhile).
+            keys = [m["ref"] for m in hostvars.store_secrets(
+                e["_host_vars"], host, dry_run=True, list_name=list_name)["moved"]]
+            before = credentials.template_secret_entries(keys)
+            try:
+                secrets = hostvars.store_secrets(e["_host_vars"], host, dry_run=False,
+                                                 list_name=list_name)
+            except Exception as exc:                  # noqa: BLE001
+                credentials.put_back_template_secrets(before)
+                log.error("seed: %s's secrets could not be stored: %s", host, exc)
+                outcomes.append({"device": host, "outcome": "refused",
+                                 "reason": f"its secrets could not be stored ({exc}); none "
+                                           "is kept and nothing was committed"})
+                continue
             path = hostvars.committed_path(repo, host)
             previous[path] = e["intent_state"]
             try:
                 hostvars.write_committed(repo, e["_host_vars"])
             except hostvars.SecretLeak as exc:
+                credentials.put_back_template_secrets(before)
                 log.error("seed: refused to write intent for %s: %s", host, exc)
                 outcomes.append({"device": host, "outcome": "refused", "reason": str(exc)})
                 continue
+            stored.update(before)
             written.append(path)
             seeded.append(host)
             outcomes.append({"device": host, "outcome": "pending", "entry": public(e),
@@ -243,11 +262,14 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                 paths=[hostvars.committed_rel(h) for h in seeded])
             if not save.get("ok"):
                 _put_back(repo, written)
+                credentials.put_back_template_secrets(stored)
             for o in outcomes:
                 if o["outcome"] == "pending":
                     o["outcome"] = "seeded" if save.get("ok") else "failed"
                     if not save.get("ok"):
-                        o["reason"] = save.get("error") or "the commit failed"
+                        o["reason"] = ((save.get("error") or "the commit failed")
+                                       + "; its intent and the secrets it stored were put "
+                                         "back as they were")
         return {"outcomes": outcomes, "save": save}
     finally:
         device_ops.release_many(list_name, held)

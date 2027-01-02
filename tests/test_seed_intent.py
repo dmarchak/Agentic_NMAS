@@ -325,6 +325,94 @@ class TestTheApply:
         assert _git(lab["repo"], "status", "--porcelain", "--", "host_vars") == ""
 
 
+class TestASeedThatDoesNotCommitKeepsNoSecret:
+    """C337: the seed stores the golden's secrets before its commit, so a seed that does not
+    commit (its commit failed, its write refused, a store failing part way) puts every key it
+    wrote back as the store held it: an entry held before keeps its value, kind and age, and a
+    key that was not stored is gone."""
+
+    PRIOR = "prior-value-c337"
+
+    def _refs(self, lab):
+        from modules.nsot.parsers import get_parser
+        refs = sorted(get_parser("cisco_iosxe").parse(lab["captured"]).get("secrets") or {})
+        assert len(refs) >= 2, "the floor: r2 has at least two secrets"
+        return refs
+
+    def _plant_one(self, lab):
+        """The first ref stored before the seed, the rest absent: ``(held key, absent keys,
+        the held entry as stored)``."""
+        from modules import credentials as C
+        keys = [C.template_secret_key(LIST, "r2", r) for r in self._refs(lab)]
+        C.set_template_secret(keys[0], self.PRIOR, secret_kind="plaintext", list_name=LIST)
+        for k in keys[1:]:
+            C.delete_template_secret(k)
+        return keys[0], keys[1:], C.template_secret_entries([keys[0]])[keys[0]]
+
+    def _as_before(self, held, absent, entry):
+        from modules import credentials as C
+        assert C.get_template_secret(held) == self.PRIOR
+        assert C.template_secret_entries([held])[held] == entry, "value, kind and age as held"
+        stored = {s["name"] for s in C.list_template_secrets(LIST)}
+        assert not stored & set(absent), sorted(stored & set(absent))
+
+    def test_a_failed_commit_puts_back_every_secret_it_stored(self, lab, monkeypatch):
+        import modules.nsot.repo as repo_mod
+
+        held, absent, entry = self._plant_one(lab)
+        h = _target(_preview(lab))["select_data"]["hash"]
+        monkeypatch.setattr(repo_mod, "save_host_vars",
+                            lambda *a, **k: {"ok": False, "error": "commit failed: planted"})
+        _code, out = _apply(lab, {"r2": h})
+        target = out["result"]["targets"][0]
+        assert target["outcome"] == "failed"
+        assert "secrets it stored were put back" in target["reason"]
+        self._as_before(held, absent, entry)
+
+    def test_a_refused_write_puts_back_every_secret_it_stored(self, lab, monkeypatch):
+        from modules.nsot import hostvars
+
+        held, absent, entry = self._plant_one(lab)
+        h = _target(_preview(lab))["select_data"]["hash"]
+
+        def leak(*_a, **_k):
+            raise hostvars.SecretLeak("planted: a value in the document")
+        monkeypatch.setattr(hostvars, "write_committed", leak)
+        _code, out = _apply(lab, {"r2": h})
+        target = out["result"]["targets"][0]
+        assert target["outcome"] == "refused" and "planted" in target["reason"]
+        self._as_before(held, absent, entry)
+
+    def test_a_store_failing_part_way_keeps_none_of_them(self, lab, monkeypatch):
+        from modules import credentials as C
+
+        held, absent, entry = self._plant_one(lab)
+        h = _target(_preview(lab))["select_data"]["hash"]
+        real, calls = C.set_template_secret, []
+
+        def second_fails(name, value, **kw):
+            calls.append(name)
+            if len(calls) == 2:
+                raise C.SecretOwnedByAnotherList("planted: the second key is another list's")
+            return real(name, value, **kw)
+        monkeypatch.setattr(C, "set_template_secret", second_fails)
+        _code, out = _apply(lab, {"r2": h})
+        assert len(calls) == 2, "the first key was written before the second failed"
+        target = out["result"]["targets"][0]
+        assert target["outcome"] == "refused" and "none is kept" in target["reason"]
+        self._as_before(held, absent, entry)
+
+    def test_a_seed_that_commits_keeps_its_secrets(self, lab):
+        """The control: the put-back runs only when nothing was committed."""
+        from modules import credentials as C
+
+        held, absent, _entry = self._plant_one(lab)
+        _code, out = _apply(lab, {"r2": _target(_preview(lab))["select_data"]["hash"]})
+        assert out["result"]["targets"][0]["outcome"] == "seeded"
+        assert C.get_template_secret(held) != self.PRIOR, "the golden's value replaced it"
+        assert all(C.get_template_secret(k) for k in absent)
+
+
 class TestWhatTheTemplateDoesNotModel:
     """An unmodelled line round-trips verbatim (100%) and still blocks a
     deploy until acknowledged, so the seed says so and still seeds."""

@@ -7496,3 +7496,33 @@ of the guard alone, against tests/test_redact_ios_shapes.py and tests/test_redac
 
 **The result: 5 mutants with the canary, all killed.** The redaction, masking, secret, parser,
 round-trip and config-read tests pass (1,885 with the register's).
+
+## 2027-01-02: a seed that does not commit keeps none of the secrets it stored (C337), by hand
+
+**What changed:** `seed.apply` stores the golden's secret values before its one commit. It now
+reads what the credential store held under each key it will write
+(`credentials.template_secret_entries`, the entries still sealed), and when the device's seed
+does not commit (its write refused as a leak, a store failing part way, or the commit failing)
+it returns those keys to it (`credentials.put_back_template_secrets`): an entry held before is
+restored whole, with its value, kind, owner and age, and a key that was not stored is removed.
+The result says so. The device is held for the whole apply, so no other writer of its keys
+runs meanwhile.
+
+**The method:** 2027-01-02 ~05:4x UTC, each mutant alone in one scripts/nmas-control copy,
+against tests/test_seed_intent.py and tests/test_device_seed_v2.py (42 tests).
+
+| Mutant | Result | First tests failing |
+|---|---|---|
+| no put-back anywhere (the canary: the code before) | killed (3) | each of the three paths keeps a secret |
+| no put-back after a failed commit | killed (1) | a failed commit |
+| no put-back after a refused write | killed (1) | a refused write |
+| no put-back after a store failing part way | killed (1) | a store failing at its second key |
+| the written keys not remembered for the commit | killed (1) | a failed commit |
+| the snapshot taken after the store | killed (3) | a failed commit, a refused write |
+| a key that was absent not removed | killed (2) | a failed commit, a refused write |
+| a held entry not restored | killed (3) | a refused write, a failed store |
+| the put-back never saved | killed (3) | a refused write, a failed store |
+| the put-back run after a commit that succeeded too | killed (3) | the secrets move into the store; a seed that commits keeps them |
+
+**The result: 9 mutants with the canary, all killed.** The credential, secret, seed and
+resolver tests pass (607, 16 skipped).
