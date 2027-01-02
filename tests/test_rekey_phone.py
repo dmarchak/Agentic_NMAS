@@ -5,8 +5,8 @@ it names are one unbroken word each, so the last one overflowed the card and wid
 and the two keys kept two columns where board rekey D stacks each under its label. On Save's
 lab (tests/test_save_v2.py), r2 kept with one real RSA key and answering now with another (the
 key read replaced at `connection.read_host_key`, as tests/test_rekey_v2.py does), the page
-opened with `?op=rekey` as the Needs attention row opens it, held to a phone's column as the
-board shots hold it (tests/test_board_shots.py `_f1_walk`). Then Details is pressed open, and what
+opened with `?op=rekey` as the Needs attention row opens it, loaded at a phone's width as the
+board shots load it (`tests/browser.phone`, C4743). Then Details is pressed open, and what
 it acts on (the same two fingerprints among its operands) stays inside the card too.
 """
 
@@ -38,8 +38,8 @@ OPENED = """
 var card = document.getElementById('device-op');
 var d = card.querySelector('details[data-op-details]');
 var right = card.getBoundingClientRect().right, worst = 0;
-// Every element the opened Details draws, against the card's edge (the window itself is
-// wider than the phone's column: Firefox keeps a window at least about 500 px wide).
+// Every element the opened Details draws, against the card's edge (the page's own right,
+// not the window's: Firefox keeps a window at least 500 px wide around the phone's viewport).
 d.querySelectorAll('*').forEach(function (e) {
   worst = Math.max(worst, e.getBoundingClientRect().right - right, e.scrollWidth - e.clientWidth);
 });
@@ -60,12 +60,9 @@ def test_the_card_stays_inside_a_phone_and_stacks_its_two_keys(lab, monkeypatch)
     monkeypatch.setattr("modules.connection.read_host_key", lambda ip, **kw: dict(now))
     HK.check("203.0.113.12", keys[0], owner="test:first-contact")
     import app as A_
-    with browser.Served(A_.app) as served, browser.Browser() as b:
-        b._call("POST", f"/session/{b.session}/window/rect", {"width": PHONE, "height": 1000})
+    with browser.Served(A_.app) as served, browser.Browser(viewport=browser.phone(PHONE)) as b:
         b.go(served.url("/v2/device/r2?op=rekey&list=Lab"))
         b.wait_for("return !!document.querySelector('#device-op .op-confirm')", 20)
-        b.js(f"document.documentElement.style.maxWidth = '{PHONE}px'; "
-             f"document.body.style.maxWidth = '{PHONE}px'; return 1")
         got = json.loads(b.js(MEASURE))
         b.js("document.querySelector('#device-op details[data-op-details] > summary').click(); "
              "return 1")

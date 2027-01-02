@@ -22,6 +22,8 @@ import time
 
 import pytest
 from tests.fake_clock import patch_clock
+# A phone's viewport for a shot at *width*, None at a desktop's (C4741)
+from tests.browser import phone as _phone
 
 OUT = os.environ.get("NMAS_BOARD_SHOTS", "")
 BOARDS = os.environ.get("NMAS_BOARDS_DIR", "")
@@ -41,14 +43,6 @@ def _full(b, path):
     png = b._call("GET", f"/session/{b.session}/moz/screenshot/full")
     with open(path, "wb") as fh:
         fh.write(base64.b64decode(png))
-
-
-def _phone(width):
-    """A phone's viewport for a shot at *width*, None at a desktop's (C4741): the page LOADS at
-    the phone's width (`tests/browser.Browser`'s viewport), where the shots had held a page
-    Firefox drew at its 500 px minimum to the phone's width after it loaded, so whatever the
-    page placed on load (Monitoring's tab strip scrolled to its lit tab) was placed for 500."""
-    return (width, 1000) if width < 480 else None
 
 
 class _Boards:

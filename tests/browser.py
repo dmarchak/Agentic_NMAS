@@ -497,6 +497,15 @@ def stop_group(pgid: int, wait_s: float = 5.0) -> bool:
     return False
 
 
+def phone(width: int, height: int = 1000):
+    """The viewport a walk at *width* opens its `Browser` with: ``(width, height)`` below 480 px,
+    a phone's, which Firefox's narrowest window (500 CSS px) cannot hold, so the page LOADS at
+    the phone's width (C4741, C4743); None at a desktop's width, the window as the walk sizes
+    it. Holding a 500 px page to a phone's width after it loaded measures whatever the page
+    placed on load as placed for 500."""
+    return (width, height) if width < 480 else None
+
+
 class Browser:
     """One headless Firefox session; stopped on exit, geckodriver with it."""
 

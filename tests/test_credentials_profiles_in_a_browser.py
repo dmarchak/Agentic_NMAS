@@ -99,14 +99,10 @@ def page(tmp_path, monkeypatch):
 
 def _open(b, served, width, profile):
     """The page at *width*, the form opened on *profile*'s row by its own control."""
-    b._call("POST", f"/session/{b.session}/window/rect", {"width": max(width, 500),
-                                                            "height": 1000})
+    if b.viewport is None:
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
     b.go(served.url("/v2/credentials/profiles?list=Default"))
     b.wait_for("return !!document.querySelector('#cred-read')", 15)
-    if width < 480:
-        # Firefox's narrowest window is wider than a phone: the page held to its column, as
-        # tests/test_board_shots.py holds it (the media queries are the same below 640).
-        b.js(f"document.documentElement.style.maxWidth = '{width}px'; return 1")
     b.js(f"document.querySelector('[data-read-account=\"{profile}\"] a.btn').click(); return 1")
     b.wait_for("return !!document.querySelector('#cred-read input[name=password]')", 15)
 
@@ -118,7 +114,7 @@ def test_each_label_sits_by_its_own_field(page, width, profile, fields):
     """Set (a name and a password) on default, Replace (a password, the name kept) on
     role:router."""
     from tests import browser
-    with browser.Browser() as b:
+    with browser.Browser(viewport=browser.phone(width)) as b:
         _open(b, page, width, profile)
         got = b.js(MEASURE)
     assert got is not None, "the form did not open"
@@ -193,11 +189,9 @@ def test_gives_its_login_to_holds_its_words_a_few_to_a_line_at_1280(page):
 
 def test_the_read_only_accounts_at_a_phone_width_are_a_block_per_profile(page):
     from tests import browser
-    with browser.Browser() as b:
-        b._call("POST", f"/session/{b.session}/window/rect", {"width": 500, "height": 1000})
+    with browser.Browser(viewport=browser.phone(390)) as b:
         b.go(page.url("/v2/credentials/profiles?list=Default"))
         b.wait_for("return !!document.querySelector('#cred-read tbody tr')", 15)
-        b.js("document.documentElement.style.maxWidth = '390px'; return 1")
         # Pressed as a credential change announces it (`credentials`): the card draws itself
         # again, and the redrawn card is the one measured.
         from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
@@ -251,13 +245,12 @@ def test_c1675_a_long_rotation_policy_stays_inside_the_card(page, width):
     from modules import credentials
     from tests import browser
     before = credentials.list_profiles()
-    with browser.Browser() as b:
-        b._call("POST", f"/session/{b.session}/window/rect", {"width": max(width, 500),
-                                                               "height": 1000})
+    with browser.Browser(viewport=browser.phone(width)) as b:
+        if b.viewport is None:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": width,
+                                                                   "height": 1000})
         b.go(page.url("/v2/credentials/profiles?list=Default"))
         b.wait_for("return !!document.querySelector('#cred-profiles tbody tr')", 15)
-        if width < 480:
-            b.js(f"document.documentElement.style.maxWidth = '{width}px'; return 1")
         b.js("document.querySelectorAll('#cred-profiles td[data-rotation-policy]').forEach("
              "function (td) { td.querySelector('.small').textContent = ' · 11 devices (9 "
              "outside its scope), 11 due, next 2026-11-08T02:00:00Z, every 30 days between "
