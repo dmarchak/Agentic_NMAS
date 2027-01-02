@@ -1,7 +1,7 @@
 """C780: the test store and the spawn guard's folder live as long as the process, not a session.
 
 mutmut runs two pytest sessions in one process (its statistics run, then its clean run). The
-program loads the store's key once per process (`modules.device`), and the first session's end
+program loads the store's key once per process (`modules.device`, on its first use), and the first session's end
 removed the store, so the second sealed values with a key no file held, and a test's child
 process refused the store (the nightly's walk, 2026-10-14: `test_inventory_role.py`, after 992
 tests). The spawn guard's folder, which holds the refusing shims a child finds first on its
@@ -21,7 +21,9 @@ from tests import network_guard
 
 
 def test_the_store_key_and_the_shims_are_there():
-    from modules import device  # noqa: F401  (loads the key once per process)
+    from modules import device
+    # Loads the key once per process: on its first use since C2615, never at import.
+    device.fernet.encrypt(b"c780")
     store = os.environ["NMAS_DATA_DIR"]
     print("STORE", store, "GUARD", network_guard.spawn_guard().root)
     assert os.path.exists(os.path.join(store, "key.key")), "the key the process holds is gone"

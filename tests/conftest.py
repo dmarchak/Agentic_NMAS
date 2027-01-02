@@ -57,7 +57,7 @@ def _store_already_ours() -> bool:
 
 def _for_this_process(folder: str) -> str:
     """C780: the store and the spawn guard's folder live as long as the PROCESS, not a session.
-    The program loads the store's key once per process (`modules.device`), so when a session's
+    The program loads the store's key once per process (`modules.device`, on its first use), so when a session's
     end removed the store, the next session in the same process (mutmut's statistics run, then
     its clean run) sealed values with a key no file held, and a child process refused the store.
     The folder is marked as this process's (`.owner`), removed when this process exits (never by
