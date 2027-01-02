@@ -885,6 +885,10 @@ def test_sdn_hosts(hosts_ui):  # noqa: F811 (the fixture)
     def previewed(b):
         b.click("#hosts-found form.apps-act button")
         b.wait_for("return !!document.querySelector('#hosts-found input[name=hash]')", 20)
+        # C4744: untick only once htmx has bound the preview's form, as
+        # tests/test_hosts_found_v2.py's walk waits, or the change is never posted
+        b.wait_for("var f = document.querySelector('#hosts-found form[hx-trigger=change]');"
+                   "return !!(f && f['htmx-internal-data'] && f['htmx-internal-data'].initHash)", 20)
         b.js("document.querySelectorAll('#hosts-found input[type=checkbox]')[1].click()")
         b.wait_for("return document.querySelector('#hosts-found h2').textContent === "
                    "'Add 1 host to NetBox'", 20)
@@ -2000,7 +2004,8 @@ def test_devices_at_scale(lab, monkeypatch):            # noqa: F811 (Save's lab
         for n, r in enumerate(rows)}})
     import app as A
     _r = lab["client"].get("/v2/devices").get_data(as_text=True)
-    assert '<details class="dev-group" data-group="down" open>' in _r, \
+    import re
+    assert re.search(r'<details class="dev-group" data-group="down"[^>]*\sopen>', _r), \
         "the shot's data draws the not-answering group open, or the shot shows another state"
     from tests import coverage_held
     monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(r) for r in rows])
