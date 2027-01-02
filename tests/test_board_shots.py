@@ -43,6 +43,14 @@ def _full(b, path):
         fh.write(base64.b64decode(png))
 
 
+def _phone(width):
+    """A phone's viewport for a shot at *width*, None at a desktop's (C4741): the page LOADS at
+    the phone's width (`tests/browser.Browser`'s viewport), where the shots had held a page
+    Firefox drew at its 500 px minimum to the phone's width after it loaded, so whatever the
+    page placed on load (Monitoring's tab strip scrolled to its lit tab) was placed for 500."""
+    return (width, 1000) if width < 480 else None
+
+
 class _Boards:
     """The board files served on loopback (a snap Firefox cannot read the host's /tmp); with
     no NMAS_BOARDS_DIR, nothing is served and a board asked for skips its test (C3472)."""
@@ -407,16 +415,13 @@ def test_settings_ai(settings_ai, monkeypatch):
         with _Boards() as boards:
             for width, scale in ((1440, 1.0), (390, 2.0)):
                 prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-                with Browser(prefs=prefs) as b:
+                with Browser(prefs=prefs, viewport=_phone(width)) as b:
                     b._call("POST", f"/session/{b.session}/window/rect",
                             {"width": width, "height": 1000})
                     if width >= 480:
                         b.go(boards.url("SettingsAiOn.dc.html"))
                         _full(b, os.path.join(OUT, f"settings-ai-on-board-{width}.png"))
                     b.go(served.url(page))
-                    if width < 480:
-                        b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                             f"document.body.style.maxWidth = '{width}px'; return 1")
                     b.js("document.querySelector('#bg-sdn_classify a.btn').click(); return 1")
                     b.wait_for("return !!document.querySelector('#bg-sdn_classify .ai-est')")
                     _full(b, os.path.join(OUT, f"settings-ai-on-page-{width}.png"))
@@ -1252,7 +1257,7 @@ def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.
     with _Boards() as boards:
         for width, scale in widths:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 if board_file:
@@ -1268,12 +1273,6 @@ def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.
                         time.sleep(0.1)
                 if act:
                     act(b)
-                if width < 480:
-                    # Firefox's narrowest window is 488 CSS px wide; a phone is narrower. The
-                    # media queries are the same below 700, so the page is held to the phone's
-                    # width as a column (through the CSSOM, which the strict CSP allows).
-                    b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                         f"document.body.style.maxWidth = '{width}px'; return 1")
                 _full(b, os.path.join(OUT, f"{name}-page-{width}.png"))
                 if width < 480:
                     # The phone's first screen as well: what a person sees before scrolling.
@@ -1471,13 +1470,10 @@ def test_history_ask_logs(tmp_path, monkeypatch):
         plant(loki)
         for width, scale in ((1440, 1.0), (390, 2.0)):
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect", {"width": width,
                                                                       "height": 1000})
                 b.go(served.url(base + "&range=1h&ask=1"))
-                if width < 480:
-                    b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                         f"document.body.style.maxWidth = '{width}px'; return 1")
                 b.wait_for("return document.querySelector('.lq-rvbox summary')", 15)
                 b.js("var s = document.querySelector('.lq-rvbox summary'); s.click();"
                      "s.scrollIntoView({block: 'center'});"
@@ -1886,15 +1882,12 @@ def test_decline(tmp_path, monkeypatch):
     with browser.Served(A.app) as served, _Boards() as boards:
         for width, scale in ((1440, 1.0), (390, 2.0)):
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with browser.Browser(prefs=prefs) as b:
+            with browser.Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 b.go(boards.url("CoverageDecline.dc.html"))
                 _full(b, os.path.join(OUT, f"decline-board-{width}.png"))
                 b.go(served.url("/v2/monitoring/coverage"))
-                if width < 480:
-                    b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                         f"document.body.style.maxWidth = '{width}px'; return 1")
                 _full(b, os.path.join(OUT, f"decline-page-{width}.png"))
                 b.js("htmx.ajax('GET', arguments[0], {target: '#decline-card', "
                      "swap: 'outerHTML'}); return 1", served.url(card))
@@ -1917,7 +1910,7 @@ def _group_a_boards(name, board_file, widths):
     with _Boards() as boards:
         for width, scale in widths:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 b.go(boards.url(board_file))
@@ -1933,13 +1926,10 @@ def _group_a_page(name, served, path, widths, act=None):
     settled = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
     for width, scale in widths:
         prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-        with Browser(prefs=prefs) as b:
+        with Browser(prefs=prefs, viewport=_phone(width)) as b:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
             b.go(served.url(path))
             b.wait_for("return !!window.Alpine && " + settled, 15)
-            if width < 480:
-                b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                     f"document.body.style.maxWidth = '{width}px'; return 1")
             if act:
                 act(b)
                 b.wait_for("return " + settled, 15)
@@ -2117,7 +2107,7 @@ def _device_boards(shots):
     with _Boards() as boards:
         for name, board_file, width, scale in shots:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 b.go(boards.url(board_file))
@@ -2136,7 +2126,7 @@ class _DevicePage:
         from tests.browser import Browser
 
         prefs = {"layout.css.devPixelsPerPx": str(self.scale)} if self.scale != 1.0 else {}
-        self.cm = Browser(prefs=prefs)
+        self.cm = Browser(prefs=prefs, viewport=_phone(self.width))
         self.b = self.cm.__enter__()
         self.b._call("POST", f"/session/{self.b.session}/window/rect",
                      {"width": self.width, "height": 1000})
@@ -2153,9 +2143,6 @@ class _DevicePage:
     def open(self, path):
         b = self.b
         b.go(self.served.url(path))
-        if self.width < 480:
-            b.js(f"document.documentElement.style.maxWidth = '{self.width}px'; "
-                 f"document.body.style.maxWidth = '{self.width}px'; return 1")
         b.wait_for("return !!window.Alpine && window.NMAS && "
                    "NMAS.live().state === 'connected' && " + _DEVICE_SETTLED, 20)
 
@@ -2921,7 +2908,7 @@ def _d_walk(name, served, url, states, boards=(),
     with _Boards() as bs:
         for width, scale in widths:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 for board, at in boards:
@@ -2940,9 +2927,6 @@ def _d_walk(name, served, url, states, boards=(),
                         b.js(step + "; return 1")
                     b.wait_for(f"return ({drawn}) && {_D_SETTLED}", 20)
                     time.sleep(0.3)
-                    if width < 480:
-                        b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                             f"document.body.style.maxWidth = '{width}px'; return 1")
                     _full(b, os.path.join(OUT, f"{name}-{label}-page-{width}.png"))
 
 
@@ -3892,7 +3876,7 @@ def _e2_walk(name, served, states, widths, boards=()):
     with _Boards() as bs:
         for width, scale in widths:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 for board, at in boards:
@@ -3915,9 +3899,6 @@ def _e2_walk(name, served, states, widths, boards=()):
                     # sticky sidebar and bar are drawn where they stand at rest.
                     b.js("window.scrollTo(0, 0); return 1")
                     time.sleep(0.3)
-                    if width < 480:
-                        b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                             f"document.body.style.maxWidth = '{width}px'; return 1")
                     _full(b, os.path.join(OUT, f"{name}-{label}-page-{width}.png"))
                     if width < 480 and url:
                         png = b._call("GET", f"/session/{b.session}/screenshot")
@@ -4033,7 +4014,7 @@ def _f1_walk(served, name, path, widths, boards=(), states=(("", "", "true"),), 
     with _Boards() as bs:
         for width, scale in widths:
             prefs = {"layout.css.devPixelsPerPx": str(scale)} if scale != 1.0 else {}
-            with Browser(prefs=prefs) as b:
+            with Browser(prefs=prefs, viewport=_phone(width)) as b:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 1000})
                 for board in boards:
@@ -4046,9 +4027,6 @@ def _f1_walk(served, name, path, widths, boards=(), states=(("", "", "true"),), 
                          "return 1")
                     b.go(served.url(path))
                 b.wait_for("return !!window.Alpine && " + _F1_SETTLED, 20)
-                if width < 480:
-                    b.js(f"document.documentElement.style.maxWidth = '{width}px'; "
-                         f"document.body.style.maxWidth = '{width}px'; return 1")
                 for label, step, drawn in states:
                     if step:
                         b.js(step + "; return 1")

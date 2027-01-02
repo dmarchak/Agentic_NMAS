@@ -57,6 +57,11 @@ START_LOCK = os.path.join(tempfile.gettempdir(), "nmas-browser-start.lock")
 #: How long a start waits for another's: about 2.5 times one start's own bound
 #: (`Browser.START_TIMEOUT_S`, 60 s), so a holder stuck at its own bound is waited out once.
 START_WAIT_S = 150
+#: One WebDriver BiDi command's answer (`Browser._bidi`: the connection, the command, its
+#: answer). Measured 2027-01-02 on the laptop's Firefox 156, `browsingContext.setViewport`
+#: on a new session: 0.017 to 0.229 s alone over three runs, 0.025 to 0.059 s with four
+#: sessions at once; about 2.5 times the longest, rounded up.
+BIDI_TIMEOUT_S = 0.6
 
 
 @contextlib.contextmanager
@@ -172,6 +177,86 @@ def free_port() -> int:
     port = s.getsockname()[1]
     s.close()
     return port
+
+
+class _WebSocket:
+    """The least of RFC 6455 one WebDriver BiDi command needs (C4741): the client's handshake,
+    masked text frames out, the server's unmasked frames in, a ping answered. The test
+    interpreter has no websocket library, and BiDi is the only way to a viewport narrower than
+    the window Firefox allows (`Browser(viewport=...)`)."""
+
+    def __init__(self, url: str, timeout: float):
+        import base64
+        import urllib.parse
+
+        u = urllib.parse.urlsplit(url)
+        self.sock = socket.create_connection((u.hostname, u.port), timeout=timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET {u.path or '/'} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\n"
+                           "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+                          .encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise OSError(f"BiDi at {url} closed during its handshake")
+            head += chunk
+        status, self.buf = head.split(b"\r\n", 1)[0], head.split(b"\r\n\r\n", 1)[1]
+        if status.split(b" ")[1:2] != [b"101"]:
+            raise OSError(f"BiDi at {url} refused the handshake: {status.decode(errors='replace')}")
+
+    def _frame(self, opcode: int, data: bytes) -> None:
+        import struct
+
+        n = len(data)
+        head = bytes([0x80 | opcode])
+        if n < 126:
+            head += bytes([0x80 | n])
+        elif n < 65536:
+            head += bytes([0x80 | 126]) + struct.pack("!H", n)
+        else:
+            head += bytes([0x80 | 127]) + struct.pack("!Q", n)
+        mask = os.urandom(4)
+        self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def send(self, text: str) -> None:
+        self._frame(0x1, text.encode())
+
+    def _read(self, n: int) -> bytes:
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise OSError("BiDi closed the connection")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def recv(self) -> str:
+        """The next text message (a ping is answered and skipped; a close raises)."""
+        import struct
+
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = struct.unpack("!H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack("!Q", self._read(8))[0]
+            mask = self._read(4) if b1 & 0x80 else b""
+            data = self._read(n)
+            if mask:
+                data = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+            opcode = b0 & 0x0F
+            if opcode == 0x9:
+                self._frame(0xA, data)
+            elif opcode == 0x8:
+                raise OSError("BiDi closed the connection")
+            elif opcode == 0x1:
+                return data.decode()
+
+    def close(self) -> None:
+        self.sock.close()
 
 
 #: Every server this module serves now, so a test's teardown can wait for each one's requests.
@@ -424,13 +509,23 @@ class Browser:
     #: (a module's browser is often started before its first test).
     calls = 0
 
-    def __init__(self, prefs: dict = None, page_load: str = "normal"):
+    def __init__(self, prefs: dict = None, page_load: str = "normal", viewport: tuple = None):
         #: WebDriver's pageLoadStrategy: "none" returns from a navigation at once, so a test can
         #: act on a page before its deferred scripts have run (C399), as a person can.
         self.page_load = page_load
-        """*prefs* are Firefox preferences for the session: a phone's width is
-        `{"layout.css.devPixelsPerPx": "2.0"}` in a window twice as wide, because
-        geckodriver will not make a window narrower than about 500 px."""
+        """*prefs* are Firefox preferences for the session (a phone's pixel density is
+        `{"layout.css.devPixelsPerPx": "2.0"}`). *viewport*, ``(width, height)`` in CSS
+        pixels, is the page's viewport from the session's start, through WebDriver BiDi's
+        `browsingContext.setViewport` (C4741): Firefox will not make a WINDOW narrower than
+        500 px (measured 2027-01-02: asked for 390, the window and `innerWidth` were 500), so a
+        phone's 390 px page is a viewport, never a window; it stands across navigations and
+        window resizes."""
+        self.viewport = tuple(viewport) if viewport else None
+        #: The session's own BiDi port: geckodriver's default, 9222, is one port for every
+        #: session on the machine, and two at once answered each other's handshakes (refused,
+        #: or 404 for the other's session; measured 2027-01-02 with six at once).
+        self.bidi_port = free_port() if self.viewport else None
+        self.bidi_url = ""
         self.port = free_port()
         # The profile geckodriver writes must be readable by Firefox: snap
         # Firefox has a PRIVATE /tmp, so a profile in the host's /tmp is
@@ -462,10 +557,11 @@ class Browser:
         # stops the group when THIS process ends however it ends: a test process ended by a
         # SIGTERM, a SIGKILL or a lost xdist worker never ran __exit__, and its browser ran on
         # for days. `self.proc` is the watcher; the group is its pid.
+        bidi = ["--websocket-port", str(self.bidi_port)] if self.bidi_port else []
         self.proc = subprocess.Popen(
             [sys.executable, WATCHER, str(os.getpid()), self.tmp, _geckodriver(), "--port",
-             str(self.port)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True)
+             str(self.port)] + bidi, env=env, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True)
         self.session = ""
 
     def _call(self, method, path, body=None, timeout=60):
@@ -507,16 +603,44 @@ class Browser:
                     if time.time() > deadline:
                         raise
                     time.sleep(0.2)
+            match = {"pageLoadStrategy": self.page_load,
+                     "moz:firefoxOptions": {"args": ["-headless"], "prefs": self.prefs}}
+            if self.viewport:
+                match["webSocketUrl"] = True
             with one_start():
-                self.session = self._call("POST", "/session", {"capabilities": {
-                    "alwaysMatch": {"pageLoadStrategy": self.page_load,
-                                    "moz:firefoxOptions": {"args": ["-headless"],
-                                                           "prefs": self.prefs}}}},
-                    timeout=self.START_TIMEOUT_S)["sessionId"]
+                got = self._call("POST", "/session", {"capabilities": {"alwaysMatch": match}},
+                                 timeout=self.START_TIMEOUT_S)
+            self.session = got["sessionId"]
+            if self.viewport:
+                self.bidi_url = (got.get("capabilities") or {}).get("webSocketUrl") or ""
+                width, height = self.viewport
+                self._bidi("browsingContext.setViewport", {
+                    "context": self._call("GET", f"/session/{self.session}/window"),
+                    "viewport": {"width": int(width), "height": int(height)}})
         except BaseException:
             self.__exit__(None, None, None)
             raise
         return self
+
+    def _bidi(self, method: str, params: dict) -> dict:
+        """One WebDriver BiDi command on this session (C4741), over its own connection, closed
+        after the answer: the command's result, or a raise naming the command and BiDi's
+        error. The session asked for BiDi only when it was given a viewport."""
+        if not self.bidi_url:
+            raise RuntimeError(f"BiDi {method}: the session has no webSocketUrl (it is asked "
+                               "for only with a viewport)")
+        ws = _WebSocket(self.bidi_url, BIDI_TIMEOUT_S)
+        try:
+            ws.send(json.dumps({"id": 1, "method": method, "params": params}))
+            while True:
+                msg = json.loads(ws.recv())
+                if msg.get("id") == 1:
+                    break
+        finally:
+            ws.close()
+        if msg.get("type") != "success":
+            raise RuntimeError(f"BiDi {method}: {msg.get('error')}: {msg.get('message')}")
+        return msg.get("result") or {}
 
     def go(self, url: str) -> None:
         self._call("POST", f"/session/{self.session}/url", {"url": url})

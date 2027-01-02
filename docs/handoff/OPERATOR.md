@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4741-testing-phone-words
+
+- **Asked (2027-01-02 ~02:5x UTC):** board shots' phone pages now load at 390 px (C4741), but
+  docs/TESTING.md's fidelity step 1, a protected rule section, still says "Firefox's narrowest
+  window is 488 CSS px, so a phone shot holds the page to a 390 px column".
+- **Options:** (a) replace it with "Firefox keeps a window at 500 CSS px, so a phone shot's
+  page is a 390 px viewport from its load (`tests/browser.Browser(viewport=)`, C4741)"; (b) leave it.
+- **Recommendation:** (a), with your words for the change. Nothing waits on it.
+
 ### c980-legacy-goldens-count
 
 - **Asked (2026-12-31 ~11:2x UTC):** C980 removes the legacy golden folder's read-only fallbacks
