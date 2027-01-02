@@ -7473,3 +7473,26 @@ tests/test_redact_ios_shapes.py and tests/test_redact_egress.py (1,036 tests).
 
 **The result: 15 mutants with the canary, all killed.** The redaction, masking, secret, parser,
 round-trip and config-read tests pass (1,850 in 38 files).
+
+## 2027-01-02: a ProCurve account line keeps its account keyword (C4745), by hand
+
+**What changed:** `redact.py`'s `line_password` gains a negative lookahead: it leaves ProCurve's
+whole account line, `password {manager|operator} [user-name <u>] {sha1|sha256|plaintext}
+<hash>` with its hash present, whose hash `user_password` masks. A bare `password manager`
+stays masked (an IOS line's password may be the word itself).
+
+**The method:** as above, 2027-01-02 ~04:1x UTC, in one scripts/nmas-control copy, each mutant
+of the guard alone, against tests/test_redact_ios_shapes.py and tests/test_redact_egress.py
+(1,043 tests), with `-x`.
+
+| Mutant | Result | First test failing |
+|---|---|---|
+| the canary: no guard (the code before) | killed | a full ProCurve line keeps `manager` |
+| the hash not required after the type | killed | ` password manager sha1` stays masked |
+| the account keyword alone refused (the unsafe fix) | killed | a bare `password manager` stays masked |
+| no `user-name` clause | killed | `password manager user-name "admin" sha1 …` keeps `manager` |
+| `sha1` only | killed | `password manager plaintext …` keeps `manager` |
+| `manager` only | killed | `password operator sha1 …` keeps `operator` |
+
+**The result: 5 mutants with the canary, all killed.** The redaction, masking, secret, parser,
+round-trip and config-read tests pass (1,885 with the register's).

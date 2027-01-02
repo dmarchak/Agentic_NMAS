@@ -488,8 +488,14 @@ _POSITIONAL = (
     ("ntp_key", re.compile(
         r"(?i)\b(ntp[ \t]+authentication-key[ \t]+\d+[ \t]+\S+[ \t]+(?:[0-9][ \t]+)?)"
         + _VALUE + r"()")),
+    # A line's password. Not ProCurve's `password {manager|operator} [user-name <u>]
+    # {sha1|sha256|plaintext} <hash>` (C4745): its account keyword is no value, and its hash is
+    # `user_password`'s. Only the whole shape, its hash present, is left: a bare
+    # `password manager` stays masked, since an IOS line's password may be that word.
     ("line_password", re.compile(
-        r"(?i)^([ \t]*password[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()", re.M)),
+        r"(?i)^([ \t]*password[ \t]+(?:\d+[ \t]+)?)"
+        r"(?!(?:manager|operator)(?:[ \t]+user-name[ \t]+\S+)?[ \t]+(?:sha1|sha256|plaintext)"
+        r"[ \t]+\S)" + _VALUE + r"()", re.M)),
     # `ip http client password [0|7] <secret>` (C477, 2026-10-07): the password `line_password`
     # names only at a line's start, so this one passed every mask and reached intent verbatim.
     ("http_client_password", re.compile(

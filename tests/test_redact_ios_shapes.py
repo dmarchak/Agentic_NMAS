@@ -282,10 +282,35 @@ def test_c2076_a_type_ending_its_line_is_the_value_and_the_next_line_is_kept(tex
 def test_c2076_procurves_password_line_ending_its_type_keeps_the_next_line():
     """ProCurve's `password manager [user-name <u>] sha1` with no hash after it (a default
     config's `password manager` carries none, C2528): the next line is its own, whatever this
-    line's own mask (its `manager` is a separate over-mask, C4745)."""
+    line's own mask (a bare `password manager` is masked as a line's password, C4745)."""
     for text in ("password manager user-name ops sha1\nhostname sw1",
                  "password operator plaintext\nhostname sw1"):
         assert redact.redact_positional(text).split("\n")[1] == "hostname sw1", text
+
+
+#: C4745: ProCurve's account line keeps its account keyword, its hash masked by
+#: `user_password`; a keyword with no hash after it stays masked, since an IOS line's password
+#: may be the word itself (refusing by resemblance is safe, allowing is not).
+C4745_PROCURVE = [
+    ('password manager user-name "admin" sha1 "Zq0sPlantedHash01"',
+     'password manager user-name "admin" sha1 <redacted:user_password>'),
+    ('password operator sha1 "Zq0sPlantedHash01"', 'password operator sha1 <redacted:user_password>'),
+    ('password manager plaintext "PlantedPlain1"',
+     'password manager plaintext <redacted:user_password>'),
+    ("password manager user-name ops sha256 0123abcdef",
+     "password manager user-name ops sha256 <redacted:user_password>"),
+    ("password manager", "password <redacted:line_password>"),
+    (" password operator", " password <redacted:line_password>"),
+    (" password manager sha1", " password <redacted:line_password> sha1"),
+]
+
+
+@pytest.mark.parametrize("text,want", C4745_PROCURVE,
+                         ids=[t.strip()[:36] for t, _w in C4745_PROCURVE])
+def test_c4745_procurves_account_keyword_is_kept_and_a_bare_one_masked(text, want):
+    assert redact.redact_positional(text) == want
+    assert redact.redact_text(text, values={}) == want
+    assert redact.redact_positional(want) == want
 
 
 def test_a_key_chain_read_with_crlf_line_ends_is_left_whole():
