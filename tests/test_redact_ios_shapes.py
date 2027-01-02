@@ -235,6 +235,17 @@ MENTIONS = [
     " standby 1 authentication text\n standby 1 ip 192.0.2.1",
     " vrrp 1 authentication text\n vrrp 1 ip 192.0.2.1",
     "ntp authentication-key 1 md5\nntp server 192.0.2.10",
+    # C2076: the rules from before C745, each bound the same way since.
+    "snmp-server community\nsnmp-server location lab",
+    "snmp-server host 192.0.2.9\nsnmp-server location lab",
+    "snmp-server host 2001:db8::9\nsnmp-server location lab",
+    "username ops privilege 15 secret\nusername ops2 privilege 1",
+    "enable secret\nservice password-encryption",
+    "user ops group administrators password ciphertext\nhostname sw1",
+    "  key-string\n key 2",
+    "line vty 0 4\n password\n login local",
+    "ip http client password\nip http server",
+    " ppp chap password\n ppp authentication chap",
 ]
 
 
@@ -244,6 +255,37 @@ def test_a_keyword_ending_its_line_takes_nothing_from_the_next(text):
     word belongs to that line: no match crosses a line (`[ \\t]`, never `\\s`, between a
     shape's tokens)."""
     assert redact.redact_positional(text) == text
+
+
+#: C2076: in the rules from before C745, a type number ending its line is a one-token value,
+#: masked, and the next line is kept (C2098's reading of a one-digit key), where a `\s` after
+#: the type read the next line's first word as the value.
+C2076_TYPE_ENDS_LINE = [
+    ("enable secret 5\nservice password-encryption",
+     "enable secret <redacted:enable_secret>\nservice password-encryption"),
+    ("username ops privilege 15 secret 9\nusername ops2 privilege 1",
+     "username ops privilege 15 secret <redacted:user_password>\nusername ops2 privilege 1"),
+    ("  key-string 7\n key 2", "  key-string <redacted:key_string>\n key 2"),
+    (" password 7\n login local", " password <redacted:line_password>\n login local"),
+    ("ip http client password 7\nip http server",
+     "ip http client password <redacted:http_client_password>\nip http server"),
+]
+
+
+@pytest.mark.parametrize("text,want", C2076_TYPE_ENDS_LINE,
+                         ids=[t.split("\n")[0].strip()[:30] for t, _w in C2076_TYPE_ENDS_LINE])
+def test_c2076_a_type_ending_its_line_is_the_value_and_the_next_line_is_kept(text, want):
+    assert redact.redact_positional(text) == want
+    assert redact.redact_text(text, values={}) == want
+
+
+def test_c2076_procurves_password_line_ending_its_type_keeps_the_next_line():
+    """ProCurve's `password manager [user-name <u>] sha1` with no hash after it (a default
+    config's `password manager` carries none, C2528): the next line is its own, whatever this
+    line's own mask (its `manager` is a separate over-mask, C4745)."""
+    for text in ("password manager user-name ops sha1\nhostname sw1",
+                 "password operator plaintext\nhostname sw1"):
+        assert redact.redact_positional(text).split("\n")[1] == "hostname sw1", text
 
 
 def test_a_key_chain_read_with_crlf_line_ends_is_left_whole():
@@ -1233,11 +1275,9 @@ def test_each_c2085_carrier_keeps_its_own_label_beside_its_neighbours():
     assert redact.redact_positional(text) == want
     assert redact.redact_text(text, values={}) == want
     assert redact.redact_positional(want) == want
-    # The egress mask over the text without its key chain: its `egress_key` reads ` key 1`
-    # and the next line's `key-string` as one shape (`\s` crossing the line; the register's).
-    chainless = "\n".join(line for line, _p in lines[:-4] + lines[-1:]) + "\n"
-    assert "key chain" not in chainless and "key-string" not in chainless
-    assert redact.redact_egress(chainless, values={}) == redact.redact_positional(chainless)
+    # The egress mask over the whole golden, its key chain too: `egress_key` no longer reads
+    # ` key 1` and the next line's `key-string` as one shape (C2076: `[ \t]` between tokens).
+    assert redact.redact_egress(text, values={}) == want
     found = []
     redact.replace_positional_values(
         text, lambda label, v, _prefix: (found.append((label, v)), v)[1])

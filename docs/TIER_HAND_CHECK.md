@@ -7438,3 +7438,38 @@ test_credential_rotation.py (259 tests).
 
 **The result: 5 mutants with the canary, all killed.** The rotation, restore, drift, inventory
 and adopt tests pass (960).
+
+## 2027-01-02: the masking rules from before C745 cross no line (C2076), by hand
+
+**What changed:** in `modules/redact.py`, the rules written before C745 put `[ \t]` between a
+shape's tokens where they had `\s`, which matched a line end: `_HASH_TYPE`, `snmp_community`
+(both forms), `user_password` (IOS, AOS-CX, ProCurve), `enable_secret`, `key_string`,
+`line_password`, `http_client_password`, `ppp_password`, and the egress rules
+`egress_password`, `egress_key`, `egress_snmp_auth` and `egress_snmp_priv` (22 lines).
+
+**The method:** as above, 2027-01-02 ~03:1x UTC, in one scripts/nmas-control copy: the baseline,
+then the canary, then each rule's lines put back to `\s`, one rule at a time, the file restored
+and compared byte for byte after the last. The aimed tests, run with `-x`:
+tests/test_redact_ios_shapes.py and tests/test_redact_egress.py (1,036 tests).
+
+| Mutant | Result | First test failing |
+|---|---|---|
+| the canary: `_positional` raises | killed | a line holding no secret is left whole |
+| `_HASH_TYPE` back to `\s` | killed | a type ending its line is the value (`enable secret 5`) |
+| `snmp_community` | killed | a keyword ending its line takes nothing from the next |
+| `snmp_community`, the host form (five lines) | killed | the same (`snmp-server host`) |
+| `user_password`, IOS (three lines) | killed | the same (`username … secret`) |
+| `enable_secret` | killed | the same (`enable secret`) |
+| `user_password`, AOS-CX | killed | the same (`user … password ciphertext`) |
+| `user_password`, ProCurve (two lines) | killed | ProCurve's next line is kept |
+| `key_string` | killed | a keyword ending its line (`key-string`) |
+| `line_password` | killed | the same (a vty's `password`) |
+| `http_client_password` | killed | the same (`ip http client password`) |
+| `ppp_password` | killed | the same (`ppp chap password`) |
+| `egress_password` | killed | an egress shape ending its line (`password`) |
+| `egress_key` | killed | the C2085 golden masked on egress whole (its key chain) |
+| `egress_snmp_auth` | killed | an egress shape ending its line (`auth sha`) |
+| `egress_snmp_priv` | killed | the same (`priv aes`) |
+
+**The result: 15 mutants with the canary, all killed.** The redaction, masking, secret, parser,
+round-trip and config-read tests pass (1,850 in 38 files).

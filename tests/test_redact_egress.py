@@ -52,6 +52,24 @@ def test_each_shape_redact_text_leaves_is_masked_on_egress(label, line, secret):
     assert f"<redacted:{label}>" in out, out
 
 
+#: C2076: an egress shape's keywords ending a line, the next line's words its own.
+EGRESS_MENTIONS = [
+    "key chain OSPF-KEYS\n key 1\n  key-string 7 <redacted:key_string>\n",
+    "the peer asked for a password\nthen closed",
+    "the enable secret\nwas refused",
+    "user ops: v3 auth sha\nsnmp-server location lab",
+    "user ops: v3 auth sha <redacted:snmp_user_auth> priv aes\nsnmp-server location lab",
+]
+
+
+@pytest.mark.parametrize("text", EGRESS_MENTIONS,
+                         ids=[m.split("\n")[0].strip()[:40] for m in EGRESS_MENTIONS])
+def test_an_egress_shape_ending_its_line_takes_nothing_from_the_next(text):
+    """No egress match crosses a line (`[ \\t]` between a shape's tokens, as C745's rules):
+    a key chain's ` key 1` is its ID, and the next line's `key-string` stays its keyword."""
+    assert redact.redact_egress(text, values={}) == text
+
+
 def test_a_real_captured_hash_line_is_masked():
     """s1's captured golden carries `username admin privilege 15 secret 5 $1$…`: masked by
     `redact_text` already (its position); quoted mid-sentence it is masked on egress too."""

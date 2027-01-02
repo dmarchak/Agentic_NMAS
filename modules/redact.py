@@ -222,7 +222,7 @@ _TACACS_HOST_KEY = (r"(?i)\b(tacacs-server[ \t]+host[ \t]+\S+"
 
 #: A credential's type before its value: IOS's number (`0`, `5`, `7`, `8`, `9`) or a named
 #: hash (EOS's `sha512`, C2528), each optional; a word that is no such type is the value.
-_HASH_TYPE = r"(?:(?:\d+|sha512|sha256|md5)\s+)?"
+_HASH_TYPE = r"(?:(?:\d+|sha512|sha256|md5)[ \t]+)?"
 
 #: Each entry captures (prefix, secret, suffix); only the middle is replaced.
 _POSITIONAL = (
@@ -304,7 +304,7 @@ _POSITIONAL = (
     ("key_wrap_encryption_key", re.compile(
         r"(?i)\b(key-wrap[ \t]+encryption-key[ \t]+" + _KW_ENC_TYPE + r")" + _VALUE + r"()")),
     ("snmp_community", re.compile(
-        r"(?i)\b(snmp-server\s+community\s+)" + _VALUE + r"()")),
+        r"(?i)\b(snmp-server[ \t]+community[ \t]+)" + _VALUE + r"()")),
     # `snmp-server host <ip> [vrf X] [traps|informs] [version {1|2c|3 [auth|
     # noauth|priv]}] <community>`. The optional clauses have to be spelled
     # out, because the pattern that only knew about `version` masked the wrong
@@ -316,11 +316,11 @@ _POSITIONAL = (
     # Masking a keyword while publishing the secret beside it is worse than
     # not masking at all — the line looks handled.
     ("snmp_community", re.compile(
-        r"(?i)\b(snmp-server\s+host\s+\S+"
-        r"(?:\s+vrf\s+\S+)?"
-        r"(?:\s+(?:traps|informs))?"
-        r"(?:\s+version\s+\S+(?:\s+(?:auth|noauth|priv))?)?"
-        r"\s+)" + _VALUE + r"()")),
+        r"(?i)\b(snmp-server[ \t]+host[ \t]+\S+"
+        r"(?:[ \t]+vrf[ \t]+\S+)?"
+        r"(?:[ \t]+(?:traps|informs))?"
+        r"(?:[ \t]+version[ \t]+\S+(?:[ \t]+(?:auth|noauth|priv))?)?"
+        r"[ \t]+)" + _VALUE + r"()")),
     # `privilege N` and `algorithm-type X` are both optional, may appear in
     # either order, and either may be absent. The first version allowed only
     # `privilege N`, so
@@ -333,23 +333,23 @@ _POSITIONAL = (
     # [0|5|sha512] <hash>` and `enable secret [0|5|sha512] <hash>`, whose `role` option and
     # named hash type the IOS rule did not read, so the line passed whole.
     ("user_password", re.compile(
-        r"(?i)\b(username\s+\S+"
-        r"(?:\s+(?:privilege\s+\d+|algorithm-type\s+\S+|role\s+\S+))*"
-        r"\s+(?:password|secret)\s+" + _HASH_TYPE + r")" + _VALUE + r"()")),
+        r"(?i)\b(username[ \t]+\S+"
+        r"(?:[ \t]+(?:privilege[ \t]+\d+|algorithm-type[ \t]+\S+|role[ \t]+\S+))*"
+        r"[ \t]+(?:password|secret)[ \t]+" + _HASH_TYPE + r")" + _VALUE + r"()")),
     ("enable_secret", re.compile(
-        r"(?i)^(\s*enable\s+(?:password|secret)\s+" + _HASH_TYPE + r")" + _VALUE + r"()",
+        r"(?i)^([ \t]*enable[ \t]+(?:password|secret)[ \t]+" + _HASH_TYPE + r")" + _VALUE + r"()",
         re.M)),
     # C2528: Aruba AOS-CX's `user <u> group <g> password ciphertext <blob>` and HPE ProCurve's
     # `password {manager|operator} [user-name <u>] {sha1|plaintext} "<hash>"`, a local
     # account's credential each, under the same label.
     ("user_password", re.compile(
-        r"(?i)\b(user\s+\S+(?:\s+group\s+\S+)?\s+password\s+(?:ciphertext|plaintext)\s+)"
+        r"(?i)\b(user[ \t]+\S+(?:[ \t]+group[ \t]+\S+)?[ \t]+password[ \t]+(?:ciphertext|plaintext)[ \t]+)"
         + _VALUE + r"()")),
     ("user_password", re.compile(
-        r"(?i)\b(password\s+(?:manager|operator)(?:\s+user-name\s+\S+)?"
-        r"\s+(?:sha1|sha256|plaintext)\s+)" + _VALUE + r"()")),
+        r"(?i)\b(password[ \t]+(?:manager|operator)(?:[ \t]+user-name[ \t]+\S+)?"
+        r"[ \t]+(?:sha1|sha256|plaintext)[ \t]+)" + _VALUE + r"()")),
     ("key_string", re.compile(
-        r"(?i)\b(key-string\s+(?:\d+\s+)?)" + _VALUE + r"()")),
+        r"(?i)\b(key-string[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()")),
     # `pre-shared-key`, in every documented form (C2074, 2026-10-28;
     # tests/test_redact_ios_shapes.py): an ISAKMP keyring's `pre-shared-key {address <IPv4>
     # [<mask>] | address ipv6 <prefix> | ipv6 <prefix> | hostname <name>} key [N] <k>`, and an
@@ -489,11 +489,11 @@ _POSITIONAL = (
         r"(?i)\b(ntp[ \t]+authentication-key[ \t]+\d+[ \t]+\S+[ \t]+(?:[0-9][ \t]+)?)"
         + _VALUE + r"()")),
     ("line_password", re.compile(
-        r"(?i)^(\s*password\s+(?:\d+\s+)?)" + _VALUE + r"()", re.M)),
+        r"(?i)^([ \t]*password[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()", re.M)),
     # `ip http client password [0|7] <secret>` (C477, 2026-10-07): the password `line_password`
     # names only at a line's start, so this one passed every mask and reached intent verbatim.
     ("http_client_password", re.compile(
-        r"(?i)\b(ip\s+http\s+client\s+password\s+(?:\d+\s+)?)" + _VALUE + r"()")),
+        r"(?i)\b(ip[ \t]+http[ \t]+client[ \t]+password[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()")),
     # C2086 (2026-10-29): the passwords the egress mask caught only by resemblance
     # (`egress_password`), in clear through `redact_text`, so goldens' reads, logs, the archive
     # and the parsers' intent carried them. Each named by its carrier and bound by C745's three
@@ -514,7 +514,7 @@ _POSITIONAL = (
     ("l2tp_tunnel_password", re.compile(
         r"(?i)\b(l2tp[ \t]+tunnel[ \t]+password[ \t]+(?:[0-9][ \t]+)?)" + _VALUE + r"()")),
     ("ppp_password", re.compile(
-        r"(?i)\b(ppp\s+(?:chap|pap)\s+(?:password|sent-username\s+\S+\s+password)\s+(?:\d+\s+)?)" + _VALUE + r"()")),
+        r"(?i)\b(ppp[ \t]+(?:chap|pap)[ \t]+(?:password|sent-username[ \t]+\S+[ \t]+password)[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()")),
     # A URL's user part (C476, 2026-10-05: `https://<user>:<secret>@<host>` in an error left
     # this function unchanged). Any scheme with `user:secret@` loses the whole user part; an
     # http(s) or ftp URL with a user and no password loses it too, because a token is often
@@ -846,16 +846,16 @@ def redact_payload(payload, values: dict = None):
 _EGRESS = (
     # A secret or password anywhere on a line, an optional type number before it.
     ("egress_password", re.compile(
-        r"(?i)\b((?:secret|password)\s+(?:\d+\s+)?)" + _VALUE + r"()")),
+        r"(?i)\b((?:secret|password)[ \t]+(?:\d+[ \t]+)?)" + _VALUE + r"()")),
     # `key N <x>` anywhere (authentication-key, message-digest-key, key 7, ntp's
     # authentication-key N md5 <x>), an optional algorithm and type before the value.
     ("egress_key", re.compile(
-        r"(?i)\b(key\s+\d+\s+(?:(?:md5|sha\S*|hmac-\S+)\s+)?(?:\d+\s+)?)" + _VALUE + r"()")),
+        r"(?i)\b(key[ \t]+\d+[ \t]+(?:(?:md5|sha\S*|hmac-\S+)[ \t]+)?(?:\d+[ \t]+)?)" + _VALUE + r"()")),
     # SNMPv3 `auth <md5|sha…> <x>` and `priv <des|3des|aes [N]> <x>`.
     ("egress_snmp_auth", re.compile(
-        r"(?i)\b(auth\s+(?:md5|sha\S*)\s+)" + _VALUE + r"()")),
+        r"(?i)\b(auth[ \t]+(?:md5|sha\S*)[ \t]+)" + _VALUE + r"()")),
     ("egress_snmp_priv", re.compile(
-        r"(?i)\b(priv\s+(?:des|3des|aes)(?:\s+\d+)?\s+)" + _VALUE + r"()")),
+        r"(?i)\b(priv[ \t]+(?:des|3des|aes)(?:[ \t]+\d+)?[ \t]+)" + _VALUE + r"()")),
     # A hash-shaped token wherever it stands: crypt's $1$ (MD5), $5$ (SHA-256), and IOS's $8$
     # (PBKDF2), $9$ (scrypt), $14$ (the type 5 successor).
     ("egress_hash", re.compile(
