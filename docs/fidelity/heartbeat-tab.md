@@ -15,7 +15,8 @@ Shots: the board at 1280 (`heartbeat-tab-board-heartbeat--1280`); the page at 12
 and at 390 (`heartbeat-tab-page-1280`, `heartbeat-tab-dark-page-1280`, `heartbeat-tab-phone-page-390`).
 Compared 2026-12-31.
 Templates compared: templates/v2/heartbeat.html, templates/v2/_monitoring_tabs.html
-Templates sha256: `e9f25c9bde8a0fad1550bb9b95c6e1706402642b6ce0a67414515d36571f6715`
+Templates sha256: `4ed046a651132daba00d09527e0d62edd31206aa9eb807d1be4249843a43764f`
+Compared again 2027-01-02 (C4725): the held line's words only (`#hb-held`). The reader now measures from Loki again only when what the windows are measured from moves or after 4 hours, and compares the installed rules every 15 minutes, so "every 15 minutes" no longer says when the windows were measured. The board's line was amended to the same words (docs/STANDING_APPROVAL_LOG.md, "Board heartbeat-tab amended"), so the region stays the same; nothing else in either template changed.
 Compared again 2027-01-01 (C4726): at a phone's width the table holds its columns to their words (`.hb-table` in static/css/nmas-v2.css: a 720 px minimum and `overflow-wrap: normal` in its cells), so it scrolls sideways in its card as board B draws and no word breaks inside a cell; the shot taken again (`heartbeat-tab-phone-page-390`), and tests/test_v2_layout_in_a_browser.py (`TestTheHeartbeatTableScrollsInItsCard`) holds it in a real 390 px frame: the page no wider than the frame, the table scrolling in its card, the lit tab whole in its strip, no word broken in any cell. The phone's two regions are now the same. The templates did not change (the hash stands).
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
@@ -27,7 +28,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Title | "Heartbeat windows" with its (i) and the heartbeat sentence | the same, the browser's title "Heartbeat windows · Monitoring" | **same** |
 | Tabs | Overview, Dashboards, Explore, Logs, Alerts, Coverage, Heartbeat (lit), Profile | the same, Heartbeat lit with `aria-current` | **same** |
 | The installation's sentence | "The installation's windows: every network's devices told to heartbeat, measured from Default's log store and written to the one rules file Grafana loads." | the same words | **same** |
-| The reader's line | "Measured 4 min ago by Mercury's heartbeat reader, every 15 minutes and at once after intent, the inventory or a setting is committed." | the same, "Measured just now" in this world | **same** |
+| The reader's line | "Measured 4 min ago by Mercury's heartbeat reader: again when a device, its restarts or the interval move, or after 4 hours. The installed rules are compared every 15 minutes." (amended 2027-01-02, C4725) | the same, "Measured just now" in this world | **same** |
 | The count | "1 of 3 devices needs a new window: the hourly check fails for it. No device restarted in the measured week." | "1 of 2 devices needs a new window: the hourly check fails for it. Restarts excluded (the gap across each is the boot, not the interval): s3 (1)." (first shot: "need … for them" and a lowercase "restarts", corrected under C901 and shot again) | **same** |
 | The table | Device, Installed, Measured, From, The check, Write; a box per device | the same columns, each device a link, the measured window's provenance and a "needs a new window" mark | **same** |
 | The confirm | Write the ticked windows | the confirm's two lines (only the ticked devices written; writes the new window of s9, and no other), Write the ticked windows and How does this work? | **same** |

@@ -181,9 +181,13 @@ Needs attention row. An hourly check on the host (`nmas-heartbeat-check`, a syst
 re-measures each window; when a device's rate has moved, job health raises a row whose
 action opens the re-measure, which writes new rules as you and names the one host step that
 installs them in Grafana. The page draws the re-measure as Mercury's heartbeat reader last
-measured it, with when: every 15 minutes, and at once after intent, the inventory or a setting
-is committed, so opening it waits on nothing (a measurement takes about 14 s for a dozen
-devices). When the newest measurement refused (Loki not answering for every device, say), the
+measured it, with when, so opening it waits on nothing (a measurement takes about 14 s for a
+dozen devices). The reader reads every 15 minutes, and at once after intent, the inventory or
+a setting is committed: each time it compares the installed rules, and it measures from Loki
+again only when what the windows are measured from has moved (the devices told to heartbeat,
+a device's restarts, where its own arrivals begin or its platform, the syslog job, the
+interval) or the measurement is 4 hours old. A window is measured from a week of arrivals, so
+in 4 hours it barely moves, and the page's "Measured" says how old the windows are. When the newest measurement refused (Loki not answering for every device, say), the
 page draws the last good one and says why. Its Write column is ticked for each device whose
 check fails.
 **Write the ticked windows** is the confirm, drawn only when a window needs writing. Only

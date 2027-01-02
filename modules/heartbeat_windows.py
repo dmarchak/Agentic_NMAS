@@ -21,7 +21,9 @@ puts a preview, a confirm and a record around it.
   so the page says "written, not yet installed" until the host step is done.
 """
 
+import copy
 import hashlib
+import json
 import logging
 import os
 import re
@@ -69,6 +71,16 @@ def _sha(text) -> str:
     return hashlib.sha256((text or "").encode()).hexdigest()[:16] if text is not None else ""
 
 
+#: How long the heartbeat-plan reader keeps a measurement whose inputs have not moved (C4725):
+#: the devices told to heartbeat, the interval, the syslog job, each device's restarts and
+#: where its own arrivals begin, and its platform. A window is measured from a week of
+#: arrivals (168 hours), so in 4 hours at most about 2.4% of what it is measured from is new;
+#: measured on the NMAS host 2026-12-31, two plans 16 minutes apart drew the same window for
+#: all 12 devices. The reader's plan every 15 minutes then reads Loki about once in 16, where
+#: it read 24 seven-day queries every time (about 1.1 s each, 17,963 ms a read at 10:48 UTC).
+HOLD_SECONDS = 4 * 3600
+
+
 def _record_path() -> str:
     from modules.config import DATA_DIR
     return os.path.join(DATA_DIR, "heartbeat_rules.jsonl")
@@ -98,10 +110,17 @@ def last_written() -> dict:
     return got["rows"][-1] if got["rows"] else {}
 
 
-def plan(H=None, installed_path: str = "") -> dict:
+def plan(H=None, installed_path: str = "", held: dict = None, now: float = None) -> dict:
     """The preview: ``{"rows", "restarts", "fingerprint", "text", "uid",
     "heartbeat", "not_expected", "changes"}``. Raises Refused for what the
-    script calls UNPROVEN (no Loki, a failed read, no datasource UID)."""
+    script calls UNPROVEN (no Loki, a failed read, no datasource UID).
+
+    *held* is the heartbeat-plan reader's alone (C4725): ``{"key", "at", "fresh"}``, the last
+    measurement and a digest of what it was measured from. When that digest is unchanged and
+    the measurement is younger than `HOLD_SECONDS` at *now*, Loki is not asked again; the
+    installed rules are read and compared every time. Otherwise the plan measures, and *held*
+    is replaced by the new measurement. ``held["reused"]`` says which it was. The Write and a
+    retirement's drop plan pass none, so they always measure live."""
 
     from modules.fanout import Failed
 
@@ -154,13 +173,25 @@ def plan(H=None, installed_path: str = "") -> dict:
         raise Refused(f"where each device's own heartbeats begin could not be read ({exc}): a "
                       "window measured from an earlier device of the name is a guess") from exc
     restarts = {h: H.restarts_since(w, since.get(h)) for h, w in restarts.items()}
-    # The check's own fan-out, bounded for Loki's queue (C4543).
-    got = H.measure_all(loki, job, hosts, restarts, since, name="heartbeat-remeasure")
-    failed = next((g for g in got if isinstance(g, Failed)), None)
-    if failed is not None:
-        raise Refused(f"Loki could not be read for every device ({failed.error}): a window "
-                      "computed from the devices that answered is a guess about the rest")
-    fresh = H.windows(dict(zip(hosts, got)), heartbeat, H.intent_platforms(hosts))
+    platforms = H.intent_platforms(hosts)
+    key = _sha(json.dumps([hosts, heartbeat, job, restarts, since, platforms],
+                          sort_keys=True, default=str))
+    now = time.time() if now is None else float(now)
+    if (held is not None and held.get("key") == key and held.get("fresh")
+            and 0 <= now - float(held.get("at") or 0) < HOLD_SECONDS):
+        fresh = copy.deepcopy(held["fresh"])
+        held["reused"] = True
+    else:
+        # The check's own fan-out, bounded for Loki's queue (C4543).
+        got = H.measure_all(loki, job, hosts, restarts, since, name="heartbeat-remeasure")
+        failed = next((g for g in got if isinstance(g, Failed)), None)
+        if failed is not None:
+            raise Refused(f"Loki could not be read for every device ({failed.error}): a window "
+                          "computed from the devices that answered is a guess about the rest")
+        fresh = H.windows(dict(zip(hosts, got)), heartbeat, platforms)
+        if held is not None:
+            held.clear()
+            held.update(key=key, at=now, fresh=copy.deepcopy(fresh), reused=False)
     try:
         doc = H.build(fresh, uid, heartbeat, job)
     except ValueError as exc:

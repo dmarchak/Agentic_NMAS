@@ -31,7 +31,7 @@
       said once, naming the chosen network when it is not Default. -#}
   <p class="muted" data-installation-wide>The installation's windows: every network's devices told to heartbeat{% if not chosen_is_default %}, not only {{ chosen }}'s{% endif %}, measured from Default's log store and written to the one rules file Grafana loads.</p>
   {%- if plan %}
-  <p class="muted" id="hb-held">Measured {{ stamp(held_at) }} by Mercury's heartbeat reader, every 15 minutes and at once after intent, the inventory or a setting is committed.</p>
+  <p class="muted" id="hb-held">Measured {{ stamp(held_at) }} by Mercury's heartbeat reader: again when a device, its restarts or the interval move, or after 4 hours. The installed rules are compared every 15 minutes.</p>
   {%- endif %}
   {%- if plan and (failed or refused) %}
   <div class="notice notice-warn" role="status">{{ icon('warn') }}<p>This is the last good measurement: {{ refused or failed }}.</p></div>

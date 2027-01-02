@@ -31,8 +31,10 @@ NAME = "heartbeat-plan"
 #: A window is measured from days of a device's own arrivals, and a plan measured twice a few
 #: seconds apart held the same fingerprint (2026-12-17); a commit of intent, the inventory or
 #: a setting wakes it at once. Fifteen minutes keeps an install made on the host (the one step
-#: no announcement carries) from drawing the old installed windows for long, at about 14 s of
-#: Loki's time a read for 12 devices.
+#: no announcement carries) from drawing the old installed windows for long. Each read compares
+#: the installed rules; Loki is asked again only when the measurement's inputs move or it is
+#: `heartbeat_windows.HOLD_SECONDS` old (C4725: 24 seven-day queries, about 14 s of Loki's time
+#: for 12 devices, were asked at every read).
 INTERVAL_SECONDS = 900
 #: The keepalive for a plan that does not move (rule 9): two intervals.
 KEEPALIVE_SECONDS = 1800
@@ -44,22 +46,34 @@ def _iso(ts: float) -> str:
 
 def read(previous=None, clock=None, plan=None) -> dict:
     """``{"plan": the plan or None, "at": iso of the plan ("" when none), "error": str,
-    "no_store": bool, "tried_at": iso}``: the newest plan, or, when the measurement refused,
-    why beside the last good plan (kept, its own time). *plan* stands in for
-    `heartbeat_windows.plan` (tests)."""
+    "no_store": bool, "tried_at": iso, "measured": the measurement held}``: the newest plan,
+    or, when the measurement refused, why beside the last good plan (kept, its own time).
+    *plan* stands in for `heartbeat_windows.plan` (tests).
+
+    **The measurement is held** (C4725): the previous value's ``measured`` goes to
+    `heartbeat_windows.plan` as its *held*, so Loki is asked again only when what the windows
+    are measured from moved or `heartbeat_windows.HOLD_SECONDS` passed; the installed rules
+    are read every time. A plan drawn from a held measurement is dated by that measurement
+    (``at``), never by this read, so the page's "Measured" says how old its windows are. Kept
+    in the reader's own store, so a restart does not measure again either."""
     from modules import heartbeat_windows as HW
 
     if previous is None:
         got = reader_job.read_cached(NAME)
         previous = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
-    now = _iso((clock or time.time)())
+    t = (clock or time.time)()
+    now = _iso(t)
+    held = dict(previous.get("measured") or {})
     try:
-        got = (plan or HW.plan)()
+        got = plan() if plan else HW.plan(held=held, now=t)
     except HW.Refused as exc:
         log.info("heartbeat-plan reader: the measurement refused: %s", exc)
         return {"plan": previous.get("plan"), "at": previous.get("at", ""),
-                "error": str(exc), "no_store": isinstance(exc, HW.NoLogStore), "tried_at": now}
-    return {"plan": got, "at": now, "error": "", "no_store": False, "tried_at": now}
+                "error": str(exc), "no_store": isinstance(exc, HW.NoLogStore), "tried_at": now,
+                "measured": previous.get("measured") or {}}
+    at = _iso(float(held["at"])) if held.get("reused") and held.get("at") else now
+    return {"plan": got, "at": at, "error": "", "no_store": False, "tried_at": now,
+            "measured": held}
 
 
 def _moved(previous, value) -> bool:
@@ -85,8 +99,9 @@ READER = reader_job.register(reader_job.Reader(
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("a window is measured from days of arrivals and held the same fingerprint "
                     "twice (2026-12-17); commits of intent, the inventory and settings wake it; "
-                    "fifteen minutes bounds an install made on the host, at about 14 s of "
-                    "Loki's time a read for 12 devices"),
+                    "fifteen minutes bounds an install made on the host, the installed rules "
+                    "compared at each read, and Loki asked again only when the measurement's "
+                    "inputs move or every 4 hours (C4725)"),
     read=read,
     invalidates=("heartbeat_plan",),
     remedy="Read the error above: it names what Loki, Prometheus or NetBox answered",

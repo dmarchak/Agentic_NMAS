@@ -498,3 +498,70 @@ class TestTheHeldPlan:
     def test_intent_inventory_and_settings_wake_it(self):
         from modules import reader_wakes
         assert reader_wakes.WOKEN_BY["heartbeat-plan"] == ("intent", "inventory", "settings")
+
+
+T0 = 1_767_200_000.0
+
+
+class TestTheHeldMeasurement:
+    """C4725: the reader asked Loki for every device's week of arrivals at each 15-minute read
+    (24 seven-day queries for Default's 12 devices, measured on the host 2026-12-31). It now
+    keeps the measurement while what it is measured from stands, for at most `HOLD_SECONDS`,
+    and compares the installed rules at every read. Counted, never timed: Loki's queries."""
+
+    def test_c4725_a_second_read_asks_loki_nothing_and_is_dated_by_its_measurement(self, lab):
+        q = lab["state"]["queries"]
+        _held()
+        first, asked = lab["HW"].held(), len(q)
+        assert asked and first["plan"], "the first read measured"
+        _held()
+        again = lab["HW"].held()
+        assert len(q) == asked, f"the second read asked Loki {len(q) - asked} more time(s)"
+        assert again["plan"]["fingerprint"] == first["plan"]["fingerprint"]
+        assert again["at"] == first["at"], "a held measurement is dated by its own time"
+
+    def test_c4725_the_installed_rules_are_read_at_every_read(self, lab):
+        q = lab["state"]["queries"]
+        _held()
+        asked = len(q)
+        from tests.conftest import CAPTURED_SYSLOG_JOB
+        H = lab["H"]
+        doc = H.build({"s3": {"basis": "measured", "window": 999, "lo": 515.1, "hi": 575.5,
+                              "n": 40, "rate": 0.55}}, "lokiuid1", 300,
+                      f'job="{CAPTURED_SYSLOG_JOB}"')
+        lab["installed"].write_text(H.render(doc), encoding="utf-8")
+        _held()
+        row = next(r for r in lab["HW"].held()["plan"]["rows"] if r["device"] == "s3")
+        assert row["installed"]["window"] == 999, row
+        assert len(q) == asked, "comparing the installed rules asked Loki"
+
+    def test_c4725_a_restart_measures_again(self, lab, monkeypatch):
+        q = lab["state"]["queries"]
+        _held()
+        asked = len(q)
+        H = lab["H"]
+        real, last = H.prometheus_restarts, float(lab["state"]["arrivals"][-1])
+        monkeypatch.setattr(H, "prometheus_restarts", lambda hosts, hours=6: (
+            {"s3": real(hosts)[0]["s3"] + [(last + 30.0, last + 60.0)]}, ""))
+        _held()
+        assert len(q) > asked, "a device's new restart did not measure again"
+
+    def test_c4725_the_hold_ends_at_its_bound(self, lab):
+        HW, H, q = lab["HW"], lab["H"], lab["state"]["queries"]
+        held = {}
+        HW.plan(H, str(lab["installed"]), held=held, now=T0)
+        asked = len(q)
+        assert held["key"] and held["reused"] is False
+        HW.plan(H, str(lab["installed"]), held=held, now=T0 + HW.HOLD_SECONDS - 1)
+        assert len(q) == asked and held["reused"] is True
+        HW.plan(H, str(lab["installed"]), held=held, now=T0 + HW.HOLD_SECONDS)
+        assert len(q) > asked and held["reused"] is False and held["at"] == T0 + HW.HOLD_SECONDS
+
+    def test_c4725_the_write_measures_live_whatever_the_reader_holds(self, lab):
+        q = lab["state"]["queries"]
+        _held()
+        asked = len(q)
+        p = lab["HW"].held()["plan"]
+        out = lab["HW"].apply(p["fingerprint"], "op@example.com", lab["H"],
+                              str(lab["installed"]))
+        assert out["outcome"] == "written" and len(q) > asked, "the Write did not measure"
