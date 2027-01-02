@@ -104,6 +104,10 @@ ENDPOINTS = (
 READ_ONLY = (
     ("object-changes", "core/object-changes/"),
     ("tokens",         "users/tokens/"),
+    # Read by the product and never written by it (C4749): the import reads a site's VLAN
+    # groups, the export and the OpenFlow values read services.
+    ("vlan-groups",    "ipam/vlan-groups/"),
+    ("services",       "ipam/services/"),
 )
 
 #: Types this census deliberately does not walk, and why. Printed, so the
@@ -115,7 +119,10 @@ NOT_COUNTED = {
                     "compared",
     "dcim/roles": "NetBox 3.x's name for device roles; 4.x answers dcim/device-roles, counted",
     "ipam/vlan-groups": "the import only READS a site's VLAN groups, for a subinterface's VLAN "
-                        "(C1492), and never writes one",
+                        "(C1492), and never writes one: READ (proving the view, C4749), never "
+                        "compared",
+    "ipam/services": "the export and the OpenFlow values only READ services, and Mercury never "
+                     "writes one: READ (proving the view, C4749), never compared",
 }
 
 #: The journal: read whole and RECONCILED, never compared as a type (board H, H6; the

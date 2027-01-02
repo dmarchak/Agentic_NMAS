@@ -68,9 +68,9 @@ reads.
 1. **`nmas-view`**. Actions: **view**. Object types:
    - DCIM: cable, device, device role, device type, interface, MAC address, manufacturer,
      platform, region, site (MAC address: C2973, the hosts found; a NetBox from 4.2 on);
-   - IPAM: IP address, prefix, role, VLAN, VLAN group, VRF (VLAN group: the import reads a
-     site's VLAN groups for a subinterface's VLAN, `netbox_client.py`, and says so when it
-     has no view, C1569);
+   - IPAM: IP address, prefix, role, service, VLAN, VLAN group, VRF (VLAN group: the import
+     reads a site's VLAN groups for a subinterface's VLAN, `netbox_client.py`, C1569; service:
+     the export and the OpenFlow values read services, C4749; the Test probes both);
    - Extras: config template, custom field, tag (a journal entry's view is
      `nmas-journal-append`'s, permission 5, and the Test probes it too, C2449);
    - VPN: tunnel, tunnel termination;

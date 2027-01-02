@@ -11,6 +11,7 @@ own `detail` words as its API returns them.
 import pytest
 
 from modules import netbox_client as nc
+from tests import source_index
 
 
 class _R:
@@ -95,6 +96,50 @@ def test_the_probes_are_the_types_the_service_account_grants_view_on():
     missing = [label for _p, label in nc.READ_PROBES
                if re.sub(r"^.* › ", "", label).lower() not in view]
     assert missing == [], f"probed but not granted view in SERVICE_ACCOUNTS 1.3: {missing}"
+
+
+#: Read paths the Test does not probe, each with why: a fallback reached only when its probed
+#: name is refused.
+NOT_PROBED = {"dcim/roles/": "NetBox 3.x's name for device roles, read only when "
+                             "dcim/device-roles/ (probed) is refused (`_ensure_device_role`)"}
+
+
+def test_c4749_every_type_the_product_reads_is_probed():
+    """C4749: the Test probed neither IPAM VLAN group (the import) nor IPAM service (the export,
+    the OpenFlow values), so a token without view on either passed it and failed at that read.
+    The population is by the property: every NetBox path the product passes as a literal to a
+    read (`_nb_get`, `_nb_first`, the export's own `get`), parsed, never matched as text."""
+    import ast
+    import os
+    import pathlib
+    import re
+
+    root = pathlib.Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    shape = re.compile(r"^(dcim|ipam|extras|vpn|core|users|tenancy|virtualization|circuits)"
+                       r"/[a-z0-9-]+/?$")
+    read = {}
+    for f in map(pathlib.Path, source_index.tracked("modules", "routes", suffix=".py")):
+        rel = str(f.relative_to(root))
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"), rel)):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
+            at = 2 if name in ("_nb_get", "_nb_first") else \
+                0 if name == "get" and rel == "modules/nsot/export.py" else None
+            if at is None or len(node.args) <= at:
+                continue
+            arg = node.args[at]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) \
+                    and shape.match(arg.value):
+                read.setdefault(arg.value.rstrip("/") + "/", set()).add(rel)
+    # A floor, and the planted cases the scan must find: the two types C4749 named.
+    assert len(read) >= 20, f"the scan found only {len(read)} read paths"
+    assert {"ipam/vlan-groups/", "ipam/services/"} <= set(read), sorted(read)
+    probed = {p for p, _label in nc.READ_PROBES}
+    missing = {p: sorted(by) for p, by in read.items() if p not in probed | set(NOT_PROBED)}
+    assert missing == {}, f"read by the product and not probed by the Test: {missing}"
+    assert set(NOT_PROBED) <= set(read), "a path no longer read needs no excuse"
 
 
 class TestTheNetBoxCardsTest:

@@ -186,6 +186,9 @@ READ_PROBES = (
     ("dcim/cables/", "DCIM › cable"),
     ("ipam/ip-addresses/", "IPAM › IP address"), ("ipam/prefixes/", "IPAM › prefix"),
     ("ipam/vrfs/", "IPAM › VRF"), ("ipam/vlans/", "IPAM › VLAN"), ("ipam/roles/", "IPAM › role"),
+    # Read, never written (C4749): a site's VLAN groups by the import, services by the export
+    # and the OpenFlow values; a token without view on either passed the Test and failed there.
+    ("ipam/vlan-groups/", "IPAM › VLAN group"), ("ipam/services/", "IPAM › service"),
     ("extras/tags/", "Extras › tag"), ("extras/custom-fields/", "Extras › custom field"),
     ("extras/config-templates/", "Extras › config template"),
     # A heal's journal entry (`modules/heal/journal.py`), read and appended under permission 5
