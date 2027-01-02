@@ -59,8 +59,6 @@ from modules.config import (
     PING_INTERVAL,
     SECRET_KEY_FILE,
     FILE_TRANSFER_METHOD,
-    FLASK_HOST,
-    FLASK_PORT,
     FLASK_DEBUG,
     AUTO_OPEN_BROWSER,
     set_user_setting,
@@ -723,6 +721,8 @@ def _install():
 # Run the Flask app with Socket.IO
 if __name__ == "__main__":
     import sys
+    # The bind settings are read here, when the server starts, never at import (C2615).
+    from modules.config import FLASK_HOST, FLASK_PORT
     _install()
     _start_background_daemons()
     try:

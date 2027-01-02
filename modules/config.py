@@ -622,10 +622,24 @@ def _env_or_setting(env_key: str, setting_key: str, default):
 
 IS_WINDOWS = os.name == "nt"
 
-# Flask web server settings
-FLASK_HOST  = _env_or_setting("NMAS_HOST", "flask_host", "0.0.0.0")
-FLASK_PORT  = _env_or_setting("NMAS_PORT", "flask_port", 5000)
+# Flask web server settings. FLASK_HOST and FLASK_PORT are read on their first use, never at
+# import (`__getattr__` below, C2615).
+_BIND = {"FLASK_HOST": ("NMAS_HOST", "flask_host", "0.0.0.0"),
+         "FLASK_PORT": ("NMAS_PORT", "flask_port", 5000)}
 FLASK_DEBUG = False
+
+
+def __getattr__(name: str):
+    """The server's bind settings (`config.FLASK_HOST`, `config.FLASK_PORT`: the environment,
+    else the setting, else the default), read on their first use and kept as the module's own
+    attribute, so every later read is the first one's and a change still needs a restart, as
+    when they were read at import (C2615: importing this module read the settings file, so any
+    script importing Mercury with `NMAS_DATA_DIR` unset opened the checkout's settings)."""
+    if name in _BIND:
+        value = _env_or_setting(*_BIND[name])
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # Open a browser at startup. Historically unconditional, which is wrong for a
 # headless systemd unit; NMAS_HEADLESS=1 forces it off. The environment alone decides (C815,

@@ -212,6 +212,38 @@ class TestImportingStartsNothing:
         assert out.returncode == 0, out.stderr[-2000:]
         assert out.stdout.strip().splitlines()[-2:] == ["import 0", "use True c2615"], out.stdout
 
+    def test_c2615_importing_config_reads_no_bind_setting(self, tmp_path):
+        """C2615: `config.FLASK_HOST` and `FLASK_PORT` were read at import, so importing
+        `modules.config` opened the store's settings file. An audit hook in a child on a scratch
+        store whose settings name a port sees no open of that file through importing
+        `modules.config`, and the first read of `config.FLASK_PORT` opens it and answers the
+        stored port (the control: the hook sees an open, and the setting still decides)."""
+        import json
+
+        (tmp_path / "user_settings.json").write_text(json.dumps({"flask_port": 5123}))
+        code = ("import logging, os, sys\n"
+                "logging.disable(50)\n"
+                "SETTINGS = os.path.realpath(os.path.join(os.environ['NMAS_DATA_DIR'],\n"
+                "                                         'user_settings.json'))\n"
+                "opened = []\n"
+                "def hook(event, args):\n"
+                "    if event == 'open' and isinstance(args[0], str) \\\n"
+                "            and os.path.realpath(args[0]) == SETTINGS:\n"
+                "        opened.append(event)\n"
+                "sys.addaudithook(hook)\n"
+                "from modules import config\n"
+                "print('import', len(opened))\n"
+                "port = config.FLASK_PORT\n"
+                "print('use', len(opened) > 0, port, config.FLASK_PORT)\n")
+        env = dict(os.environ, NMAS_DATA_DIR=str(tmp_path))
+        env.pop("NMAS_HOST", None)
+        env.pop("NMAS_PORT", None)
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
+                             capture_output=True, text=True, timeout=120)
+        assert out.returncode == 0, out.stderr[-2000:]
+        assert out.stdout.strip().splitlines()[-2:] == ["import 0", "use True 5123 5123"], \
+            out.stdout
+
     def test_running_the_program_still_starts_them(self):
         """The other direction, structurally: the one call is inside the
         `__main__` block, before the server starts."""
