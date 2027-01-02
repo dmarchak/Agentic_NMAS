@@ -198,6 +198,43 @@ class TestTheStore:
         other.replace(path)
         assert F.read("Default")["rows"] == whole() and len(whole()) == 2
 
+    def test_c3047_an_unchanged_store_s_readers_take_their_kind_without_reading_it(
+            self, store, monkeypatch):
+        """C3047: the readers each cycle (intent, meters, operations, refusals) took every row
+        and walked it for their kind. Their kinds are sorted once per state of the store's
+        file: while it is unchanged a reader reads nothing and walks nothing; an append is
+        read, and sorted, at the next read. Counted as reads of the store."""
+        from modules import records_migrate
+        record(DROP)
+        record(LIMIT)
+        real, reads = records_migrate.store_rows_kept, []
+        monkeypatch.setattr(records_migrate, "store_rows_kept",
+                            lambda *a, **k: reads.append(a[1]) or real(*a, **k))
+        assert [r["cookie"] for r in F.intent("Default")["flows"]] == [MERCURY_1, MERCURY_2]
+        for _ in range(3):
+            F.intent("Default", "ctl-1")
+            F.meters("Default")
+            F.operations("Default")
+            F.refusals("Default")
+        assert len(reads) == 1, reads
+        F.record_withdrawn("Default", MERCURY_1, connection="ctl-1", actor="op",
+                           why="rolled back", at=T0 + 5)
+        reads.clear()
+        assert [r["cookie"] for r in F.intent("Default")["flows"]] == [MERCURY_2]
+        assert MERCURY_1 in F.intent("Default")["withdrawn"]
+        assert len(reads) == 1, "the append is read at the next read, and once"
+
+    def test_c3047_a_reader_s_edit_never_reaches_the_sorted_rows(self, store):
+        """What a reader is given is its own: an edit to a flow, a withdrawal or an operation
+        it was handed does not change what the next reader is given."""
+        record(DROP)
+        F.intent("Default")["flows"][0]["priority"] = -1
+        F.intent("Default")["flows"][0]["match"]["ipv4_src"] = "192.0.2.99"
+        F.intent("Default")["flows"].clear()
+        got = F.intent("Default")["flows"]
+        assert [r["cookie"] for r in got] == [MERCURY_1] and got[0]["priority"] != -1
+        assert got[0]["match"] == DROP["match"]
+
     def test_a_row_a_reader_changes_changes_nothing_kept(self, store):
         """Each read hands out copies: a reader that sets a key on a row it was given does not
         change what the next reader is given."""

@@ -321,10 +321,13 @@ nothing is closed or sent.
   exit code and words are the run's receipt, on the step and in the record. Anything but
   `closed` stops the run there: nothing is sent to the device, and the outcome says "the
   collector's session was not closed".
-- `gone`: the device's connections are read every 5 s until the one that read Disconnecting is
-  gone, for at most 60 s. That bound is reasoned, not measured yet: the first run's time is kept
-  in its record, and the bound becomes 2.5 times it. Still there at the end, it is said, and the
-  re-subscribe follows: removing the receivers is what released it by hand.
+- `gone`: the device's connections are read once after the close, and the one that read
+  Disconnecting is said gone or still there. Mercury does not wait for it: on the one run
+  measured, the device kept its half for more than a minute after the close and let it go only
+  when the receivers were removed. So the re-subscribe follows at once, and its removals release
+  it, as they did by hand. The collector step alone, a plan's step, sends nothing to the device,
+  so it says that nothing it sends releases a connection still there: the device's stream shows
+  whether it dialled again.
 
 **Undo.** The closed session cannot be put back, and needs no putting back: the device dials a
 new one, which the verify reads as the collector's new session. The receivers are put back as

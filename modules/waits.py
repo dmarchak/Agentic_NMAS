@@ -173,12 +173,6 @@ WAITS = {
         "the interval between a hop's two counter reads",
         "diagnose's DELTA_SECONDS, the same rate as `_read_all`",
         "reasoned", False, ("DELTA_SECONDS",)),
-    "modules/heal/resubscribe.py::_close_and_wait": _w(
-        "the device's telemetry connection that read Disconnecting to be gone after the "
-        "collector's session was closed, read every GONE_POLL_S",
-        "within GONE_BOUND_S, reasoned (the device's TCP stack sees the reset at once; six "
-        "polls); the first run's took_s sets it (C3643)",
-        "reasoned", True, ("GONE_POLL_S", "GONE_BOUND_S")),
     "modules/heal/resubscribe.py::_held": _w(
         "the device between removing every chosen receiver and adding them back",
         "WAIT_S, the operator's sequence: 13 s on the hand run that brought subscription 102 "

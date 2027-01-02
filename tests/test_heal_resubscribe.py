@@ -1898,9 +1898,9 @@ class TestTheCollectorStep:
             steps.index("remove")
         gone = next(s for s in rec["steps"] if s["step"] == "gone")
         assert gone["result"] == "ok" and "connection 496" in gone["words"] and \
-            gone["took_s"] == 0
-        assert any(r["command"] == "show telemetry internal connection"
-                   for r in gone.get("reads") or []), gone
+            "is gone" in gone["words"]
+        assert [r["command"] for r in gone.get("reads") or []] == [
+            "show telemetry internal connection"], "one read after the close (C3643)"
         # Then the re-subscribe, as without the step: every removal, then every re-add.
         assert [b[2].strip() for b in src.box.batches] == [
             "no " + LINE, "no " + LINE, LINE, LINE]
@@ -1927,17 +1927,39 @@ class TestTheCollectorStep:
         assert R.OUTCOME_WORDS["not_closed"] in [s["words"] for s in rec["steps"]
                                                  if s["step"] == "record"]
 
-    def test_a_connection_still_there_at_the_bound_is_said_and_the_re_subscribe_follows(
+    def test_c3643_a_connection_still_there_is_read_once_and_the_removals_release_it(
             self, lab, tmp_path):
-        from modules.heal import resubscribe as R
+        """C3643: the wait for the device's connection to go (every 5 s, at most 60 s) was
+        reasoned, and on the one run measured the device let it go only when the removals were
+        sent: the connection is read once after the close, no sleep, and the re-subscribe
+        follows, its words saying the removals release it."""
         _m, close = helper_world(tmp_path)
         src = CloseSrc(close, gone=CONNECTIONS)
         rec = closing(src)
         gone = next(s for s in rec["steps"] if s["step"] == "gone")
-        assert gone["result"] == "failed" and "is still there after 60 s" in gone["words"]
-        assert gone["took_s"] == R.GONE_BOUND_S
-        assert R.GONE_POLL_S in src.clock.slept
+        assert gone["result"] == "ok" and "is still there" in gone["words"]
+        assert "the re-subscribe follows, whose removals release it" in gone["words"]
+        assert len(gone.get("reads") or []) == 1 and "took_s" not in gone
+        assert src.clock.slept.count(5) == 0, "no poll between the close and the removals"
         assert len(src.box.batches) == 4 and rec["outcome"] == "resubscribed"
+
+    def test_c3643_the_close_alone_says_nothing_it_sends_releases_a_connection_still_there(
+            self, lab, tmp_path):
+        """The collector step alone (a plan's step, nothing sent to the device): a connection
+        still there at its one read is said, and that nothing this run sends releases it."""
+        from modules.heal import resubscribe as R
+        _m, close = helper_world(tmp_path)
+        src = CloseSrc(close, gone=CONNECTIONS)
+        p = R.plan(NET, "r2", ["101"], collector=True, close_only=True, sources=src)
+        assert p["ok"], p["refusals"]
+        rec = R.apply(NET, "r2", ["101"], actor=ACTOR, actor_verified="access", person=True,
+                      confirmed={u["sub"]: u["hash"] for u in p["units"]}, program=p["hash"],
+                      previewed="101", reason=REASON, collector=True, close_only=True,
+                      previewed_close=p["close"]["remote"], sources=src)
+        gone = next(s for s in rec["steps"] if s["step"] == "gone")
+        assert gone["result"] == "ok" and "is still there" in gone["words"]
+        assert "nothing this run sends releases it" in gone["words"]
+        assert src.box.batches == [] and rec["outcome"] == "closed"
 
     def test_a_session_moved_since_the_preview_is_refused_naming_both(self, lab, tmp_path):
         from modules.heal import resubscribe as R

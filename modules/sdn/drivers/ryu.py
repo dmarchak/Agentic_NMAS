@@ -11,6 +11,10 @@ What ofctl_rest offers, and what this driver reads of it:
   tests/fixtures/lab9_captures/2026-11-06/ryu-rest.txt);
 - `GET /stats/tablefeatures/<dpid>`: the switch's pipeline, table by table (OpenFlow 1.3 only:
   a 1.0 switch's answer is Ryu's 501, said as the version not supporting it);
+- `GET /stats/groupfeatures/<dpid>`: the group types the switch supports and how many of each
+  it can hold (`ryu.lib.ofctl_v1_3.get_group_features`: ``types`` a list of type names,
+  ``max_groups`` a list of one-name objects), so whether it offers fast failover (``FF``,
+  C2937); OpenFlow 1.3 only, as table features;
 - `POST /stats/flowentry/add`, `/stats/flowentry/delete_strict`, `/stats/meterentry/add`,
   `/stats/meterentry/delete`: the body names the switch (`dpid`), and the answer is an empty
   200 once Ryu has SENT the message. The switch's own answer (an OpenFlow error) is never
@@ -68,7 +72,8 @@ import json
 from modules.sdn.drivers.base import (
     ACTION_FIELDS, ACTION_NAMES, HEALTH_ANSWERED, HEALTH_FROM, HEALTH_NO_ANSWER,
     HEALTH_UNREADABLE, INSTRUCTION_NAMES, TABLE_PROPERTIES, UINT64_MAX, UNPARSED,
-    ControllerDriver, Flow, Meter, MeterBand, MeterFeatures, PortStats, SpecError, TableFeatures,
+    ControllerDriver, Flow, GroupFeatures, Meter, MeterBand, MeterFeatures, PortStats, SpecError,
+    TableFeatures,
     app_health_bound, dpid_hex, flow_from_spec, meter_from_spec, port_desc_from_bits, topo_host,
     topo_port)
 
@@ -266,7 +271,7 @@ class RyuDriver(ControllerDriver):
     status = "built"
     capabilities = frozenset({"read_topology", "read_flows", "read_port_stats", "read_meters",
                               "write_flows", "write_meters", "delete_flows", "read_port_desc",
-                              "read_table_features", "read_app_health"})
+                              "read_table_features", "read_group_features", "read_app_health"})
     #: ryu/topology/switches.py `LLDPPacket.CHASSIS_ID_FMT` (rendered by Ryu's own code:
     #: tests/fixtures/sdn/ryu/lldp_from_ryu.json).
     lldp_chassis_prefix = "dpid:"
@@ -500,6 +505,31 @@ class RyuDriver(ControllerDriver):
                                           f"{type(entries).__name__}, not a list of tables"}
         tables = sorted((table_from_ryu(dpid, e) for e in entries), key=lambda t: t.table_id)
         return {"ok": True, "dpid": dpid, "tables": [t.as_dict() for t in tables]}
+
+    def _group_features(self, dpid) -> dict:
+        entries, failed = self._per_switch(f"/stats/groupfeatures/{dpid}", dpid)
+        if failed:
+            return failed
+        if not isinstance(entries, list):
+            return {"ok": False, "error": f"/stats/groupfeatures/{dpid} answered a "
+                                          f"{type(entries).__name__}, not a list"}
+        if not entries:
+            return {"ok": True, "dpid": dpid, "features": None}
+        first = entries[0]
+        if not isinstance(first, dict):
+            return {"ok": False, "error": f"/stats/groupfeatures/{dpid} answered a list of "
+                                          f"{type(first).__name__}, not of objects"}
+        held = first.get("max_groups") or []
+        if isinstance(held, dict):
+            held = [held]
+        max_groups = {str(k): v for one in held if isinstance(one, dict)
+                      for k, v in one.items()}
+        return {"ok": True, "dpid": dpid,
+                "features": GroupFeatures(dpid=dpid,
+                                          types=[str(t) for t in first.get("types") or []],
+                                          max_groups=max_groups,
+                                          capabilities=list(first.get("capabilities") or [])
+                                          ).as_dict()}
 
     def _meters(self, dpid) -> dict:
         configs, failed = self._per_switch(f"/stats/meterconfig/{dpid}", dpid)

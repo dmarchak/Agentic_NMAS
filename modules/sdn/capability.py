@@ -3,9 +3,10 @@ switch's own answers through its controller, never assumed from its vendor; and 
 response takes where the switch cannot (the handout: "if a vendor switch cannot support an
 action, for example meters, document the limit and your fallback").
 
-**What is read, per switch** (`read`, three driver calls a switch, every switch at once,
-`fanout.read_each`): what it says it is (`switch_desc`), its meter features (`meter_features`)
-and its table features (`table_features`). Each column is one of `STATES`, and **not read and
+**What is read, per switch** (`read`, four driver calls a switch, every switch at once,
+`fanout.read_each`): what it says it is (`switch_desc`), its meter features (`meter_features`),
+its table features (`table_features`) and its group features (`group_features`, C2937). Each
+column is one of `STATES`, and **not read and
 none are different states**: a switch that did not answer a request is never shown as lacking
 the feature.
 - **OpenFlow** (``version``): ``1.3`` or later where it answered table features (an OpenFlow
@@ -17,8 +18,11 @@ the feature.
   uses, `closed_loop.build_response`), its band types and units named; none where it reports
   no meter, no DROP band, or its version has no meters; else not read.
 - **Group actions**: yes where a table's actions list GROUP; none where every table's are read
-  and none does; else not read. **Fast-failover groups** need the switch's group features,
-  which no driver reads yet, so that column is always not read, said.
+  and none does; else not read.
+- **Fast-failover groups** (C2937): yes where its group features list the ``FF`` type, with
+  how many it can hold where it says; none where they list other types only, it reports no
+  group features, or its version has no groups (the controller's 501, as table features);
+  else not read (a driver that does not declare `read_group_features` included, said).
 - **Rewrite** (``set_field``): yes where a table's apply or write set-field lists a field; none
   where every table's are read and none does; else not read.
 - **IPv6 match** (C4129): none where every table's match is read and none lists an IPv6
@@ -53,8 +57,6 @@ SCHEMA = 1
 STATES = ("yes", "none", "not_read")
 #: The words a column's state carries where nothing more specific is known.
 NOT_READ_WORDS = "not read"
-GROUP_FEATURES_WORDS = ("not read: no driver reads a switch's group features yet, so whether "
-                        "it offers fast-failover groups is not known")
 #: The OXM fields an IPv6 policy's flow matches (`policy_intent._match`).
 IPV6_FIELDS = frozenset({"ipv6_src", "ipv6_dst"})
 #: The actions a fallback replaces, by what each needs.
@@ -72,8 +74,9 @@ def _unsupported(error: str) -> bool:
     return "HTTP 501" in str(error or "")
 
 
-def summarise(dpid: int, desc: dict, meters: dict, tables: dict) -> dict:
-    """One switch's row from its three answers (each a driver call's ``{"ok", ...}``):
+def summarise(dpid: int, desc: dict, meters: dict, tables: dict, groups: dict = None) -> dict:
+    """One switch's row from its four answers (each a driver call's ``{"ok", ...}``; *groups*
+    the group features, C2937, not read where none is given):
     ``{"dpid", "dpid_hex", "name", "desc", "version", "tables", "meters", "groups",
     "fast_failover", "set_field", "cannot"}``, each column ``{"state", "words"}``."""
     from modules.sdn.drivers.base import dpid_hex
@@ -142,9 +145,30 @@ def summarise(dpid: int, desc: dict, meters: dict, tables: dict) -> dict:
         row["groups"] = {"state": "not_read", "words": why}
         row["set_field"] = {"state": "not_read", "value": None, "words": why}
         no_v6 = False                     # not read: never said to lack it
-    row["fast_failover"] = {"state": "not_read", "words": GROUP_FEATURES_WORDS}
+    row["fast_failover"] = _fast_failover(groups)
     row["cannot"] = cannot_words(row, no_ipv6=no_v6)
     return row
+
+
+def _fast_failover(groups: dict) -> dict:
+    """The fast-failover column from a `group_features` answer (C2937): yes where its types
+    list ``FF``, none where they do not, it reports none or its version has no groups, else
+    not read, naming why."""
+    if not (groups or {}).get("ok"):
+        why = (groups or {}).get("error") or "no answer"
+        if _unsupported(why):
+            return {"state": "none", "words": "none: its OpenFlow version has no groups"}
+        return {"state": "not_read", "words": f"not read: {why}"}
+    feat = groups.get("features")
+    if not feat:
+        return {"state": "none", "words": "none: it reports no group features"}
+    types = list(feat.get("types") or [])
+    if "FF" in types:
+        held = (feat.get("max_groups") or {}).get("FF")
+        return {"state": "yes", "words": "yes" + (f", up to {held:,} fast-failover groups"
+                                                  if isinstance(held, int) and held > 0 else "")}
+    return {"state": "none",
+            "words": f"none: its group types are {', '.join(types) or 'none'}, no FF"}
 
 
 def cannot_words(row: dict, no_ipv6: bool = False) -> list:
@@ -164,8 +188,11 @@ def cannot_words(row: dict, no_ipv6: bool = False) -> list:
     if no_ipv6:
         out.append("no IPv6 match: a flow matching an IPv6 address, as a policy between two "
                    "dual-stack ends compiles, is refused at its preview here, naming the table")
+    ff = (row.get("fast_failover") or {}).get("state")
     out.append("link failure: the forwarding app's reroute is verified by the trace; "
-               "fast failover is not read")
+               + ("the switch offers fast-failover groups, which Mercury does not program"
+                  if ff == "yes" else "no fast-failover groups here" if ff == "none"
+                  else "fast failover is not read"))
     return out
 
 
@@ -211,13 +238,14 @@ def read(network: str, *, driver=None, now: float = None) -> dict:
 
         def one(dpid, drv=drv):
             return summarise(dpid, drv.switch_desc(dpid), drv.meter_features(dpid),
-                             drv.table_features(dpid))
+                             drv.table_features(dpid), drv.group_features(dpid))
 
         dpids = [s["dpid"] for s in sws.get("switches") or []]
         rows = fanout.read_each(one, dpids, name="sdn-capabilities")
         for dpid, row in zip(dpids, rows):
             entry["switches"].append(row if not isinstance(row, fanout.Failed) else
                                      summarise(dpid, {"ok": False, "error": str(row)},
+                                               {"ok": False, "error": str(row)},
                                                {"ok": False, "error": str(row)},
                                                {"ok": False, "error": str(row)}))
     out["ok"] = True

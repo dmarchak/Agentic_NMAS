@@ -68,7 +68,9 @@ reads.
 1. **`nmas-view`**. Actions: **view**. Object types:
    - DCIM: cable, device, device role, device type, interface, MAC address, manufacturer,
      platform, region, site (MAC address: C2973, the hosts found; a NetBox from 4.2 on);
-   - IPAM: IP address, prefix, role, VLAN, VRF;
+   - IPAM: IP address, prefix, role, VLAN, VLAN group, VRF (VLAN group: the import reads a
+     site's VLAN groups for a subinterface's VLAN, `netbox_client.py`, and says so when it
+     has no view, C1569);
    - Extras: config template, custom field, tag (a journal entry's view is
      `nmas-journal-append`'s, permission 5, and the Test probes it too, C2449);
    - VPN: tunnel, tunnel termination;
@@ -83,6 +85,8 @@ reads.
    - Extras: config template, custom field, tag (journal entries' add is
      `nmas-journal-append`'s, permission 5);
    - VPN: tunnel, tunnel termination.
+   - Not needed: IPAM **VLAN group**. No product path adds one; an add granted for a lab
+     planning tool outside Mercury (C1569) may be left out.
 3. **`nmas-change`**. Actions: **change**. Object types, the seven the NMAS updates:
    - DCIM: cable (C2973: a moved host's cable), device, interface, site;
    - IPAM: IP address, prefix;

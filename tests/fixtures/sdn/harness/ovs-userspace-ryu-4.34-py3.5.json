@@ -7,6 +7,10 @@
   "body": "{\"4\": {\"hw_desc\": \"Open vSwitch\", \"serial_num\": \"None\", \"sw_desc\": \"3.3.9\", \"mfr_desc\": \"Nicira, Inc.\", \"dp_desc\": \"None\"}}",
   "status": 200
  },
+ "/stats/groupfeatures/3": {
+  "body": "{\"3\": [{\"actions\": [{\"ALL\": [\"OUTPUT\", \"SET_MPLS_TTL\", \"DEC_MPLS_TTL\", \"PUSH_VLAN\", \"POP_VLAN\", \"PUSH_MPLS\", \"POP_MPLS\", \"SET_QUEUE\", \"GROUP\", \"SET_NW_TTL\", \"DEC_NW_TTL\", \"SET_FIELD\"]}, {\"SELECT\": [\"OUTPUT\", \"SET_MPLS_TTL\", \"DEC_MPLS_TTL\", \"PUSH_VLAN\", \"POP_VLAN\", \"PUSH_MPLS\", \"POP_MPLS\", \"SET_QUEUE\", \"GROUP\", \"SET_NW_TTL\", \"DEC_NW_TTL\", \"SET_FIELD\"]}, {\"INDIRECT\": [\"OUTPUT\", \"SET_MPLS_TTL\", \"DEC_MPLS_TTL\", \"PUSH_VLAN\", \"POP_VLAN\", \"PUSH_MPLS\", \"POP_MPLS\", \"SET_QUEUE\", \"GROUP\", \"SET_NW_TTL\", \"DEC_NW_TTL\", \"SET_FIELD\"]}, {\"FF\": [\"OUTPUT\", \"SET_MPLS_TTL\", \"DEC_MPLS_TTL\", \"PUSH_VLAN\", \"POP_VLAN\", \"PUSH_MPLS\", \"POP_MPLS\", \"SET_QUEUE\", \"GROUP\", \"SET_NW_TTL\", \"DEC_NW_TTL\", \"SET_FIELD\"]}], \"max_groups\": [{\"ALL\": 4294967040}, {\"SELECT\": 4294967040}, {\"INDIRECT\": 4294967040}, {\"FF\": 4294967040}], \"capabilities\": [\"SELECT_WEIGHT\", \"SELECT_LIVENESS\", \"CHAINING\"], \"types\": [\"ALL\", \"SELECT\", \"INDIRECT\", \"FF\"]}]}",
+  "status": 200
+ },
  "/stats/portdesc/3": {
   "body": "{\"3\": [{\"config\": 0, \"hw_addr\": \"a2:4b:93:b1:01:43\", \"advertised\": 0, \"peer\": 0, \"max_speed\": 0, \"name\": \"br3\", \"curr_speed\": 0, \"curr\": 0, \"state\": 4, \"port_no\": \"LOCAL\", \"supported\": 0}, {\"config\": 0, \"hw_addr\": \"aa:55:aa:55:00:08\", \"advertised\": 0, \"peer\": 0, \"max_speed\": 0, \"name\": \"s3-eth1\", \"curr_speed\": 0, \"curr\": 0, \"state\": 4, \"port_no\": 1, \"supported\": 0}, {\"config\": 0, \"hw_addr\": \"8a:7d:b1:4b:a9:9e\", \"advertised\": 0, \"peer\": 0, \"max_speed\": 0, \"name\": \"s3-eth2\", \"curr_speed\": 0, \"curr\": 0, \"state\": 4, \"port_no\": 2, \"supported\": 0}]}",
   "status": 200
@@ -24,5 +28,5 @@
   "status": 200,
   "tables_answered": 254
  },
- "_edit": "/stats/tablefeatures/3 keeps the first two and the last of the tables answered (tables_answered); nothing else is edited"
+ "_edit": "/stats/tablefeatures/3 keeps the first two and the last of the tables answered (tables_answered); nothing else is edited; /stats/groupfeatures/3 was added from a later recording of the same harness (2027-01-02, C2937), the same Open vSwitch 3.3.9 and Ryu 4.34, its answer whole"
 }

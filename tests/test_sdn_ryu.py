@@ -185,6 +185,28 @@ def test_meter_features():
     assert driver(Session(none)).meter_features(1)["features"] is None
 
 
+def test_c2937_group_features_from_the_harness_s_recorded_answer():
+    """`/stats/groupfeatures/<dpid>` as Ryu 4.34 answered it over Open vSwitch 3.3.9 (the
+    container harness's recording): its types and its one-name `max_groups` objects."""
+    from tests.fixtures.sdn.ryu_recorded import HARNESS, RecordedRyu
+    assert RecordedRyu(HARNESS).driver().group_features(3) == {
+        "ok": True, "error": "", "dpid": 3, "features": {
+            "dpid": 3, "types": ["ALL", "SELECT", "INDIRECT", "FF"],
+            "max_groups": {"ALL": 4294967040, "SELECT": 4294967040, "INDIRECT": 4294967040,
+                           "FF": 4294967040},
+            "capabilities": ["SELECT_WEIGHT", "SELECT_LIVENESS", "CHAINING"]}}
+    none = Response(200, json.dumps({"1": []}))
+    assert driver(Session(none)).group_features(1)["features"] is None
+    odd = Response(200, json.dumps({"1": {"types": []}}))
+    got = driver(Session(odd)).group_features(1)
+    assert got["ok"] is False
+    assert got["error"] == "/stats/groupfeatures/1 answered a dict, not a list"
+    # A list whose entry is not an object is unread, never a switch without fast failover.
+    bare = driver(Session(Response(200, json.dumps({"1": ["FF"]})))).group_features(1)
+    assert bare["ok"] is False and "features" not in bare
+    assert bare["error"] == "/stats/groupfeatures/1 answered a list of str, not of objects"
+
+
 @pytest.mark.parametrize("url,sent", [
     ("http://192.0.2.10:8080", "http://192.0.2.10:8080/stats/flow/1"),
     ("http://[2001:db8::10]:8080", "http://[2001:db8::10]:8080/stats/flow/1"),

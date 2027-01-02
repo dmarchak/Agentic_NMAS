@@ -4,8 +4,9 @@ Run in the harness's runner container, inside the internal network:
 
     python tests/containers/record_answers.py <out.json> <dpid> [<dpid> ...]
 
-It records `GET /stats/switches`, and for each datapath id `/stats/desc/<dpid>` and
-`/stats/portdesc/<dpid>`: each answer's status and body text exactly as Ryu sent it, keyed by
+It records `GET /stats/switches`, for each datapath id `/stats/desc/<dpid>` and
+`/stats/portdesc/<dpid>`, and for the first `/stats/groupfeatures/<dpid>` (C2937): each
+answer's status and body text exactly as Ryu sent it, keyed by
 path. The switch is the harness's own Open vSwitch, its port addresses OVS's dummy ports'
 (aa:55:aa:55:00:xx) or random per run, so there is nothing to mask.
 
@@ -48,6 +49,8 @@ def main(out: str, *dpids: str) -> int:
     first = dpids[0]
     record[f"/stats/tablefeatures/{first}"] = trimmed(get(f"/stats/tablefeatures/{first}"),
                                                       first)
+    # C2937: the switch's group features (its group types and how many of each), whole.
+    record[f"/stats/groupfeatures/{first}"] = get(f"/stats/groupfeatures/{first}")
     record["_edit"] = (f"/stats/tablefeatures/{first} keeps the first two and the last of the "
                        "tables answered (tables_answered); nothing else is edited")
     with open(out, "w", encoding="utf-8") as fh:

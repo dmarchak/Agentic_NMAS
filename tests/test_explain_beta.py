@@ -66,10 +66,16 @@ def _done(world):
     return len(world.sent), recorded, len(explain_answers.read()["rows"])
 
 
-def _files(root):
-    """Every file under *root*, by its bytes: a page that only draws leaves them all."""
-    return {str(f.relative_to(root)): f.read_bytes()
-            for f in sorted(pathlib.Path(root).rglob("*")) if f.is_file()}
+def _files(root, skip=None):
+    """Every file under *root*, by its bytes: a page that only draws leaves them all. A file
+    *skip* names by its relative path is not read at all (C4748: one excused only after its
+    read could be renamed away between the listing and the read)."""
+    out = {}
+    for f in sorted(pathlib.Path(root).rglob("*")):
+        name = str(f.relative_to(root))
+        if (skip is None or not skip(name)) and f.is_file():
+            out[name] = f.read_bytes()
+    return out
 
 
 def _parts(html):

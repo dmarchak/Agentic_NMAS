@@ -162,14 +162,14 @@ def client():
     return A.app.test_client()
 
 
-def _wrote():
+def _wrote(skip=None):
     """What a refused or a Nothing route must leave as it was: every file of the store
-    (test_explain_beta's `_files` over `config.DATA_DIR`) and the jobs started
-    (`capture_job`'s): a response announcing no invalidation changed nothing."""
+    (test_explain_beta's `_files` over `config.DATA_DIR`, less what *skip* names) and the
+    jobs started (`capture_job`'s): a response announcing no invalidation changed nothing."""
     from modules import config
     from modules.nsot import capture_job
     from tests.test_explain_beta import _files
-    return _files(config.DATA_DIR), sorted(capture_job._jobs)
+    return _files(config.DATA_DIR, skip), sorted(capture_job._jobs)
 
 
 def _wrote_in_a_browser():
@@ -177,12 +177,13 @@ def _wrote_in_a_browser():
     visit the page names the browser's time zone, kept in `time_zones.FILENAME` only while
     none is stored (modules/time_zones.py, "Who sets it"), with its lock file beside it, and
     the temp file its atomic replace writes first (`filestore`'s `mkstemp` prefix, C4710: CI
-    #3051 read the store between that write and its rename)."""
+    #3051 read the store between that write and its rename). They are skipped before they
+    are read, never filtered after (C4748: coverage-nightly #97 listed the temp file and its
+    rename took it before the read)."""
     from modules import time_zones
-    files, jobs = _wrote()
     own = {time_zones.FILENAME, time_zones.FILENAME + ".lock"}
     temp = time_zones.FILENAME + ".tmp-"
-    return {k: v for k, v in files.items() if k not in own and not k.startswith(temp)}, jobs
+    return _wrote(lambda name: name in own or name.startswith(temp))
 
 
 def _push_answers(monkeypatch):
@@ -216,6 +217,32 @@ def test_c4710_a_browser_s_zone_write_is_excused_whole_and_nothing_else(tmp_path
     assert seen[0] == {}, "the zone's write, read in its middle, is excused whole"
     assert [k.split(".tmp-")[0] for k in seen[1]] == ["user_settings.json"], seen[1]
     assert list(seen[1])[0].startswith("user_settings.json.tmp-"), seen[1]
+
+
+def test_c4748_a_zone_temp_file_renamed_after_the_listing_is_never_read(tmp_path, monkeypatch):
+    """C4748: coverage-nightly #97 listed `time_zones.json.tmp-<random>`, then the zone's
+    rename took it before its bytes were read (FileNotFoundError). The zone's files are not
+    read at all; another file's temp file that vanishes mid-read still stops the check."""
+    import pathlib
+    from modules import config, time_zones
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    real = pathlib.Path.rglob
+    listed = {"name": time_zones.FILENAME + ".tmp-gone1234"}
+
+    def listing_then_rename(self, pattern):
+        found = list(real(self, pattern))
+        ghost = tmp_path / listed["name"]
+        ghost.write_text("{}")           # the listing sees it ...
+        is_file = ghost.is_file()
+        ghost.unlink()                   # ... and the rename takes it before the read
+        return found + [ghost] if is_file else found
+
+    monkeypatch.setattr(pathlib.Path, "rglob", listing_then_rename)
+    monkeypatch.setattr(pathlib.Path, "is_file", lambda self: True)
+    assert _wrote_in_a_browser()[0] == {}, "the zone's temp file is excused without a read"
+    listed["name"] = "user_settings.json.tmp-gone1234"
+    with pytest.raises(FileNotFoundError):
+        _wrote_in_a_browser()
 
 
 class TestTheResponseCarriesIt:

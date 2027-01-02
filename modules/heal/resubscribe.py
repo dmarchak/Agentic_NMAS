@@ -121,9 +121,9 @@ writes) first closes that one session:
   is another hash, refused, naming both sessions;
 - **its apply**, holding the device and before any receiver is touched: the close through the
   helper (`collector_close.request`, its code, exit code and words kept as the run's receipt,
-  ``collector_close``), the helper reading it back gone; then the device's connection to the
-  collector read until the one that read Disconnecting is gone (`show telemetry internal
-  connection`, C3640, within `GONE_BOUND_S`); then the re-subscribe as above. A close the
+  ``collector_close``), the helper reading it back gone; then the device's connections to the
+  collector read once (`show telemetry internal connection`, C3640; `GONE_READ`, C3643), the
+  one that read Disconnecting said gone or still there; then the re-subscribe as above. A close the
   helper does not answer ``closed`` stops the run there, nothing sent to the device
   (``not_closed``). The closed socket cannot be put back, and needs no undo: the device dials
   a new session, which the verify reads.
@@ -158,16 +158,14 @@ CLOSE_OPERATION = "telemetry collector close"
 #: The collector step's title, in the operator's words (2026-11-14).
 COLLECTOR_TITLE = "Close the collector's stale session for {device}, then re-subscribe"
 CLOSE_TITLE = "Close the collector's stale session for {device}"
-#: After the close, the device's connection to the collector is read until the one that read
-#: Disconnecting is gone, every `GONE_POLL_S`, for at most `GONE_BOUND_S`. UNMEASURED: no close
-#: has been run on a device, so the bound is reasoned (the device's own TCP stack sees the
-#: collector's reset at once; 60 s is six of its polls); the measurement that sets it is the
-#: first run's time from the close to the connection gone, kept in its record (the ``gone``
-#: step's ``took_s``), then 2.5 times that (C3643).
-GONE_BOUND_S = 60
-GONE_POLL_S = 5
-GONE_WHY = ("reasoned, not measured: no close has been run on a device yet; the first run's "
-            "time to the connection gone sets it")
+#: After the close, the device's connections are read ONCE (C3643, decided under the Phase 7
+#: mode, 2027-01-02): the one that read Disconnecting gone, or still there, said. There was a
+#: wait, every 5 s for at most 60 s, reasoned before any close had run; the one run measured
+#: (a router, 2026-11-16 05:05 UTC, read from its record) held its half Active past the 60 s and let
+#: it go only when the re-subscribe's removals were sent. So the wait bought nothing but delay,
+#: and no bound is left to measure: the re-subscribe's removals release it, and the close alone
+#: leaves the device's stream to say whether it dialled again.
+GONE_READ = "once, after the close"
 #: Mode B's measured shape for the receiver's removal (`removal.SHAPES`).
 SHAPE = "telemetry.receiver"
 #: Between the removal and the re-add: the operator's sequence (C2838's amendment: 13 s on the
@@ -231,7 +229,7 @@ STEP_LABELS = {"plan": "Read intent", "hash": "Check hashes", "hold": "Hold {dev
                "started": "Record start", "before": "Read before", "remove": "Remove {subs}",
                "wait": f"Wait {WAIT_S} s", "re-add": "Re-add", "verify": "Verify {subs}",
                "rollback": "Roll back", "record": "Record", "close": "Close session",
-               "gone": "Await device"}
+               "gone": "Read device"}
 #: The re-subscribe with the collector step (C3078): the close and the wait for the device's
 #: connection, between the reads before and the first removal.
 COLLECTOR_STEPS = (
@@ -245,8 +243,8 @@ COLLECTOR_STEPS = (
                "connections, the collector's sessions, the running configuration"),
     ("close", "Close the collector's one stale session through the root-owned close helper, "
               "which reads it back gone"),
-    ("gone", f"Read the device's telemetry connections until the one that read Disconnecting "
-             f"is gone, for at most {GONE_BOUND_S} s"),
+    ("gone", "Read the device's telemetry connections once after the close: the one that read "
+             "Disconnecting gone, or still there for the removals to release"),
     ("remove", "Remove every chosen receiver, one held send each; read back after each that "
                "exactly the lines removed so far left"),
     ("wait", f"Wait {WAIT_S} s, once, after the last removal"),
@@ -264,7 +262,9 @@ CLOSE_STEPS = (
     COLLECTOR_STEPS[0], COLLECTOR_STEPS[1], COLLECTOR_STEPS[2], COLLECTOR_STEPS[3],
     ("before", "Read before: the receiver's state and connection, the device's telemetry "
                "connections, the collector's sessions"),
-    COLLECTOR_STEPS[5], COLLECTOR_STEPS[6],
+    COLLECTOR_STEPS[5],
+    ("gone", "Read the device's telemetry connections once after the close: the one that read "
+             "Disconnecting gone, or still there, said (nothing this run sends releases it)"),
     ("record", "Record the outcome and the close helper's receipt; nothing was sent to the "
                "device"))
 
@@ -1214,7 +1214,7 @@ def _held(run: _Run, p: dict, actor: str, readd: bool) -> dict:
                                     "helper was not asked")
             closed = None
         else:
-            closed = _close_and_wait(run, p, actor, conns_before,
+            closed = _close_and_read(run, p, actor, conns_before,
                                      before[p["units"][0]["sub"]]["collector"])
         rec["config_change"] = False
         if closed is None:
@@ -1240,7 +1240,7 @@ def _held(run: _Run, p: dict, actor: str, readd: bool) -> dict:
                 else "")
              + f"; the running configuration, {len(running.splitlines())} lines",
              reads=asked["reads"])
-    if close and not _close_and_wait(run, p, actor, conns_before,
+    if close and not _close_and_read(run, p, actor, conns_before,
                                      before[p["units"][0]["sub"]]["collector"]):
         # The close did not happen: nothing was sent to the device, so its configuration lines
         # from now on are not Mercury's.
@@ -1507,14 +1507,15 @@ def _connections_found(device: str, close: dict, got: dict) -> dict:
         for r in rows)}
 
 
-def _close_and_wait(run: _Run, p: dict, actor: str, before: dict, sessions: dict) -> bool:
+def _close_and_read(run: _Run, p: dict, actor: str, before: dict, sessions: dict) -> bool:
     """The collector step, holding the device and before any receiver is touched: the close
     through the helper (`Sources.close`, not a dry run), its receipt kept in the record
     (``collector_close``: the helper's code, exit code and words, the two ends it closed, when);
-    then the device's connections read until the one that read Disconnecting is gone. False
-    when the helper did not close it (the run stops, nothing sent to the device); True
-    otherwise, a connection still there at the bound said, and the re-subscribe follows (its
-    removals are what released the connection by hand, C2838). *sessions* is the collector's
+    then the device's connections read once (`GONE_READ`, C3643), the one that read
+    Disconnecting said gone or still there. False when the helper did not close it (the run
+    stops, nothing sent to the device); True otherwise, and the re-subscribe follows (its
+    removals are what released the connection, by hand, C2838, and on the one run measured,
+    C3643). *sessions* is the collector's
     read in the reads before: the close is asked only while it still shows exactly the session
     the plan named, established and idle; anything else is ``not_closed``, nothing asked."""
     from modules.heal import collector_close as CC
@@ -1568,39 +1569,34 @@ def _close_and_wait(run: _Run, p: dict, actor: str, before: dict, sessions: dict
         return True
     if not leaving:
         run.step("gone", "ok", (f"{device} held no Disconnecting connection to "
-                                f"{close['collector']} before the close: nothing to wait for"))
+                                f"{close['collector']} before the close: nothing to read for"))
         return True
+    # One read, no wait (C3643, `GONE_READ`): on the one run measured the device kept its half
+    # until the removals released it, so a wait only delayed the run.
     run.part["step"] = "gone"
-    start = src.clock()
-    deadline = start + GONE_BOUND_S
-    step = run.begin("gone", (f"reading {device}'s telemetry connections every {GONE_POLL_S} s "
-                              f"until connection {W.series(map(str, leaving))} is gone, for at "
-                              f"most {GONE_BOUND_S} s ({GONE_WHY})"),
-                     wait_s=GONE_BOUND_S, bound=True, reads=[])
-    while True:
-        now = src.connections(device, actor, p["dialect"])
-        found = _connections_found(device, close, now)
-        still = ([r["index"] for r in _to_collector(close, now.get("rows")) if r["index"] in
-                  leaving] if now.get("state") == "read" else None)
-        run.read(step, connection_command(p["dialect"]), now,
-                 dict(found, state=("pass" if still == [] else "cant_tell" if still is None
-                                    else "waiting")), check="device")
-        if still == [] or src.clock() >= deadline:
-            break
-        _record(run.network, rec)
-        _moved()
-        src.sleep(min(GONE_POLL_S, max(0.0, deadline - src.clock())))
-    took = round(src.clock() - start)
+    step = run.begin("gone", (f"reading {device}'s telemetry connections once after the close "
+                              f"for connection {W.series(map(str, leaving))}"), reads=[])
+    now = src.connections(device, actor, p["dialect"])
+    found = _connections_found(device, close, now)
+    still = ([r["index"] for r in _to_collector(close, now.get("rows")) if r["index"] in
+              leaving] if now.get("state") == "read" else None)
+    run.read(step, connection_command(p["dialect"]), now,
+             dict(found, state="cant_tell" if still is None else "pass"), check="device")
+    conn = f"{device}'s connection {W.series(map(str, leaving))} to {close['collector']}"
     if still == []:
-        run.step("gone", "ok", f"{device}'s connection {W.series(map(str, leaving))} to "
-                               f"{close['collector']} is gone ({took} s); {found['words']}",
-                 took_s=took)
+        run.step("gone", "ok", f"{conn} is gone; {found['words']}")
+    elif still is None:
+        run.step("gone", "unknown", f"{conn} could not be read ({found['words']}); "
+                                    + ("nothing this run sends releases it" if p.get("close_only")
+                                       else "the re-subscribe follows, whose removals release "
+                                            "it"))
     else:
-        run.step("gone", "unknown" if still is None else "failed", (
-            f"{device}'s connection {W.series(map(str, leaving))} to {close['collector']} "
-            + ("could not be read" if still is None else "is still there")
-            + f" after {took} s ({found['words']}); the re-subscribe follows, whose removals "
-              "release it"), took_s=took)
+        run.step("gone", "ok", f"{conn} is still there ({found['words']}): "
+                               + ("nothing this run sends releases it, so whether the device "
+                                  "lets it go and dials again is what its stream says next"
+                                  if p.get("close_only") else
+                                  "the re-subscribe follows, whose removals release it, as "
+                                  "they did on the one run measured"))
     return True
 
 

@@ -56,12 +56,13 @@ from modules.sdn import host_clock
 log = logging.getLogger(__name__)
 
 #: What a driver may declare (17.2; `read_port_desc` and `read_table_features`, the SDN platform
-#: design revision 6, section 8 F, P2a).
+#: design revision 6, section 8 F, P2a; `read_group_features`, C2937).
 CAPABILITIES = frozenset({"read_topology", "read_flows", "read_port_stats", "read_meters",
                           "write_flows", "write_meters", "delete_flows", "read_port_desc",
-                          "read_table_features", "read_app_health"})
+                          "read_table_features", "read_group_features", "read_app_health"})
 READS = frozenset({"read_topology", "read_flows", "read_port_stats", "read_meters",
-                   "read_port_desc", "read_table_features", "read_app_health"})
+                   "read_port_desc", "read_table_features", "read_group_features",
+                   "read_app_health"})
 STATUSES = ("built", "later", "unmaintained")
 
 DEFAULT_TIMEOUT = 5.0
@@ -420,6 +421,21 @@ class MeterFeatures:
         return dataclasses.asdict(self)
 
 
+@dataclasses.dataclass
+class GroupFeatures:
+    """What a switch's groups can do (OpenFlow 1.3's group features, C2937): the group types it
+    supports (``ALL``, ``SELECT``, ``INDIRECT``, ``FF`` for fast failover), how many of each it
+    holds, and its group capabilities."""
+
+    dpid: int
+    types: list = dataclasses.field(default_factory=list)
+    max_groups: dict = dataclasses.field(default_factory=dict)
+    capabilities: list = dataclasses.field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+
 # ───────────────────────────────────────────────────────────── port health and table features
 
 #: OpenFlow's port state and config bits (the same values in 1.0 and 1.3: ofp_port_state,
@@ -702,7 +718,7 @@ CALL_CAPABILITY = {
     "flows": "read_flows",
     "port_stats": "read_port_stats",
     "port_desc": "read_port_desc",
-    "table_features": "read_table_features",
+    "table_features": "read_table_features", "group_features": "read_group_features",
     "meters": "read_meters", "meter_features": "read_meters",
     "app_health": "read_app_health",
     "add_flow": "write_flows", "render_add_flow": "write_flows",
@@ -837,6 +853,11 @@ class ControllerDriver:
         pipeline, table by table (the SDN platform design revision 6, section 7 E)."""
         return self._call("table_features", self._table_features, dpid, dpid_arg=True)
 
+    def group_features(self, dpid) -> dict:
+        """`{"dpid", "features": GroupFeatures.as_dict() or None}`: the group types the switch
+        supports and how many of each it holds (C2937: whether it offers fast failover)."""
+        return self._call("group_features", self._group_features, dpid, dpid_arg=True)
+
     def meters(self, dpid) -> dict:
         """`{"dpid", "meters": [Meter.as_dict()]}`: each meter's configuration and counters."""
         return self._call("meters", self._meters, dpid, dpid_arg=True)
@@ -914,7 +935,7 @@ class ControllerDriver:
         raise NotImplementedError(f"{self.kind} declares this call but does not implement it")
 
     _test = _switches = _switch_desc = _links = _flows = _port_stats = _not_implemented
-    _hosts = _topology = _port_desc = _table_features = _not_implemented
+    _hosts = _topology = _port_desc = _table_features = _group_features = _not_implemented
     _meters = _meter_features = _app_health = _not_implemented
     _render_add_flow = _render_modify_flow_strict = _render_delete_flow_strict = _not_implemented
     _render_add_meter = _render_delete_meter = _not_implemented

@@ -767,8 +767,12 @@ itself.
   version does not support the request.
 - **Tables**: how many tables its table features list.
 - **Meters**: yes where it reports a meter with a DROP band, the band a rate limit uses.
-- **Fast-failover groups**: always not read for now. No driver reads a switch's group features
-  yet; a table that accepts group actions is said beside it.
+- **Fast-failover groups**: yes where the switch's group features list the fast-failover
+  type, with how many it can hold; none where they list other group types only, it reports no
+  group features, or its OpenFlow version has no groups; not read, saying why, where it did
+  not answer. Mercury reads whether a switch offers them but does not program them: a link
+  failure is answered by the forwarding app's reroute, verified by the trace. A table that
+  accepts group actions is said beside it.
 - **Rewrite (set_field)**: whether any table lists a field it can set.
 - **When it cannot** says what Mercury does instead:
   - **a rate limit on a switch with no meters is a drop of the source**, where the network's

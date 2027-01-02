@@ -51,7 +51,8 @@ def _lab8_meters(edit=None):
 
 def ovs_row():
     h = RecordedRyu(HARNESS).driver()
-    return CAP.summarise(3, h.switch_desc(3), _lab8_meters(), h.table_features(3))
+    return CAP.summarise(3, h.switch_desc(3), _lab8_meters(), h.table_features(3),
+                         h.group_features(3))
 
 
 def test_open_vswitch_offers_meters_groups_and_rewrite_from_its_own_answers():
@@ -61,8 +62,44 @@ def test_open_vswitch_offers_meters_groups_and_rewrite_from_its_own_answers():
     assert row["meters"] == {"state": "yes", "value": 200000,
                              "words": "200,000 meters, DROP band, kbps and pktps"}
     assert row["groups"]["state"] == "yes" and row["set_field"]["state"] == "yes"
-    assert row["fast_failover"]["state"] == "not_read"
+    assert row["fast_failover"]["state"] == "yes"
     assert not any(w.startswith(("rate-limit", "meters")) for w in row["cannot"])
+
+
+def test_c2937_fast_failover_is_read_from_the_switch_s_own_group_features():
+    """C2937: the column was always "not read", no driver reading a switch's group features.
+    Open vSwitch's recorded answer (the harness, Ryu 4.34 over OVS 3.3.9) lists FF among its
+    group types, with how many it can hold; "When it cannot" says Mercury does not program them."""
+    row = ovs_row()
+    assert row["fast_failover"] == {"state": "yes",
+                                    "words": "yes, up to 4,294,967,040 fast-failover groups"}
+    assert row["cannot"][-1] == ("link failure: the forwarding app's reroute is verified by the "
+                                 "trace; the switch offers fast-failover groups, which Mercury "
+                                 "does not program")
+
+
+def _groups_without_ff() -> dict:
+    """The recording's group features with FF taken out of its types (an edit: a switch
+    offering the other group types only answers so)."""
+    got = RecordedRyu(HARNESS).driver().group_features(3)
+    feat = dict(got["features"], types=[t for t in got["features"]["types"] if t != "FF"])
+    return dict(got, features=feat)
+
+
+@pytest.mark.parametrize("groups,state,words", [
+    (_groups_without_ff, "none", "none: its group types are ALL, SELECT, INDIRECT, no FF"),
+    ({"ok": True, "features": None}, "none", "none: it reports no group features"),
+    ({"ok": False, "error": "connect timed out"}, "not_read", "not read: connect timed out"),
+    (None, "not_read", "not read: no answer")])
+def test_c2937_none_and_not_read_stay_apart(groups, state, words):
+    # The answer with FF edited out is built at the test, never at collection.
+    groups = groups() if callable(groups) else groups
+    h = RecordedRyu(HARNESS).driver()
+    row = CAP.summarise(3, h.switch_desc(3), _lab8_meters(), h.table_features(3), groups)
+    assert row["fast_failover"] == {"state": state, "words": words}
+    tail = row["cannot"][-1]
+    assert tail.endswith("no fast-failover groups here" if state == "none"
+                         else "fast failover is not read"), tail
 
 
 def _no_ipv6(tables: dict) -> dict:
@@ -95,10 +132,10 @@ def test_c4129_whether_a_switch_matches_ipv6_is_read_from_its_tables_and_said_wh
 def test_the_arista_s_features_were_not_read_and_are_never_called_none():
     d = RecordedRyu().driver()
     row = CAP.summarise(ARISTA, d.switch_desc(ARISTA), d.meter_features(ARISTA),
-                        d.table_features(ARISTA))
+                        d.table_features(ARISTA), d.group_features(ARISTA))
     assert row["name"] == "arista-sw1"
     assert row["desc"].startswith("Arista Networks DCS-7050Q-16")
-    for col in ("version", "tables", "meters", "groups", "set_field"):
+    for col in ("version", "tables", "meters", "groups", "set_field", "fast_failover"):
         assert row[col]["state"] == "not_read", col
         assert row[col]["words"].startswith("not read"), col
     assert row["cannot"][0].startswith("meters not read: a rate limit reads them at its preview")
@@ -114,12 +151,16 @@ def test_a_switch_reporting_no_meter_has_none_and_the_fallback_said():
 
 def test_a_controller_answering_501_reads_openflow_1_0_with_no_meters():
     drv = RyuDriver(Connection(RYU_BASE), sleep=lambda s: None, session=Session(
-        Response(501, "", "text/html"), Response(501, "", "text/html")))
+        Response(501, "", "text/html"), Response(501, "", "text/html"),
+        Response(501, "", "text/html")))
     row = CAP.summarise(5, {"ok": False, "error": "not asked"}, drv.meter_features(5),
-                        drv.table_features(5))
+                        drv.table_features(5), drv.group_features(5))
     assert row["version"]["value"] == "1.0" and row["meters"]["state"] == "none"
     assert row["meters"]["words"] == "none: its OpenFlow version has no meters"
     assert row["tables"]["state"] == "not_read"
+    # C2937: OpenFlow 1.0 has no groups either, so none, never not read.
+    assert row["fast_failover"] == {"state": "none",
+                                    "words": "none: its OpenFlow version has no groups"}
 
 
 @pytest.mark.parametrize("state,action,fell", [("none", "drop_source", True),

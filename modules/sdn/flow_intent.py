@@ -84,11 +84,13 @@ attention row (`attention.sdn_mitigation_source`, C2018) and its Re-apply…
 (`modules/sdn/reapply.py`).
 """
 
+import copy
 import ipaddress
 import json
 import logging
 import os
 import secrets
+import threading
 import time
 
 log = logging.getLogger(__name__)
@@ -192,6 +194,54 @@ def read(network: str) -> dict:
     return got
 
 
+#: Each store file's rows sorted by what its readers take (C3047): ``{path: (ident, view)}``,
+#: the view derived once per state of the file (`records_migrate.store_file_ident`: device,
+#: inode, size, mtime), so the readers each cycle (the SDN reader, the loop, every plan,
+#: History) take only their kind's rows, never walking every row again. The records database
+#: has no file identity, so its reads derive the view each time.
+_VIEWS: dict = {}
+_VIEWS_LOCK = threading.Lock()
+
+
+def _derive(got: dict) -> dict:
+    """The view of one read's rows: every kind's rows in the one walk."""
+    rows = got["rows"]
+    return {"state": got["state"], "error": got.get("error", ""),
+            "active": _active(rows), "meters": active_meters_of(rows),
+            "withdrawn": {r.get("cookie"): r for r in rows if r.get("kind") == "withdrawn"},
+            "operation": [r for r in rows if r.get("kind") == "operation"],
+            "refused": [r for r in rows if r.get("kind") == "refused"]}
+
+
+def _view(network: str) -> dict:
+    """*network*'s rows by kind (`_derive`), held while its store file is unchanged: an append,
+    a rewrite or a replacement moves the file's identity and the next read derives it again.
+    The identity is stated before the read, so a view holding rows appended after it is only
+    derived again at the next read, never kept stale."""
+    from modules import records_migrate
+
+    if not network:
+        return _derive(read(network))
+    path = _path(network)
+    ident = records_migrate.store_file_ident(STORE, path)
+    if ident is not None:
+        with _VIEWS_LOCK:
+            held = _VIEWS.get(path)
+        if held is not None and held[0] == ident:
+            return held[1]
+    view = _derive(read(network))
+    if ident is not None and view["state"] == "ok":
+        with _VIEWS_LOCK:
+            _VIEWS[path] = (ident, view)
+    return view
+
+
+def _rows(rows) -> list:
+    """Each row a deep copy, so a caller's edit, a nested one included (a flow's match or
+    actions), never reaches the held view."""
+    return [copy.deepcopy(r) for r in rows]
+
+
 def _active(rows: list) -> dict:
     """``{cookie: installed row}`` of every record installed and not withdrawn, each as its
     last amendment left it (an edit by modify-strict keeps the cookie and changes the actions
@@ -218,14 +268,13 @@ def intent(network: str, connection: str = None) -> dict:
     """What Mercury expects installed on *network* (one *connection*'s when named):
     ``{"state", "flows": [installed rows], "withdrawn": {cookie: row}, "error"}``. Absent is
     ``ok`` with none expected; unreadable says so and expects nothing it could know."""
-    got = read(network)
+    got = _view(network)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "flows": [], "withdrawn": {}, "error": got["error"]}
-    active = _active(got["rows"])
-    withdrawn = {r.get("cookie"): r for r in got["rows"] if r.get("kind") == "withdrawn"}
-    flows = [r for r in active.values()
-             if connection is None or r.get("connection") == connection]
-    return {"state": "ok", "flows": flows, "withdrawn": withdrawn, "error": ""}
+    flows = _rows(r for r in got["active"].values()
+                  if connection is None or r.get("connection") == connection)
+    return {"state": "ok", "flows": flows,
+            "withdrawn": copy.deepcopy(got["withdrawn"]), "error": ""}
 
 
 def _iso(epoch: float) -> str:
@@ -434,10 +483,10 @@ def meter_records(connection: str, dpid: int, read_ids, meter_rows: list,
 
 def meters(network: str) -> dict:
     """Mercury's meters on *network*: ``{"state", "meters": [rows], "error"}``."""
-    got = read(network)
+    got = _view(network)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "meters": [], "error": got["error"]}
-    return {"state": "ok", "meters": list(active_meters_of(got["rows"]).values()), "error": ""}
+    return {"state": "ok", "meters": _rows(got["meters"].values()), "error": ""}
 
 
 # ───────────────────────────────────────────────────────────────────────────── operations
@@ -454,11 +503,10 @@ def record_operation(network: str, row: dict) -> dict:
 
 def operations(network: str) -> dict:
     """*network*'s operation records, oldest first: ``{"state", "rows", "error"}``."""
-    got = read(network)
+    got = _view(network)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "rows": [], "error": got["error"]}
-    return {"state": got["state"], "rows": [r for r in got["rows"]
-                                            if r.get("kind") == "operation"], "error": ""}
+    return {"state": got["state"], "rows": _rows(got["operation"]), "error": ""}
 
 
 # ───────────────────────────────────────────────────────────────────────────── refusals
@@ -544,11 +592,10 @@ def record_refusal(network: str, *, what: str, stage: str, actor: str, refused_b
 def refusals(network: str) -> dict:
     """*network*'s refusals by the protected set, oldest first: ``{"state", "rows",
     "error"}``; absent and unreadable are different answers."""
-    got = read(network)
+    got = _view(network)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "rows": [], "error": got["error"]}
-    return {"state": got["state"], "rows": [r for r in got["rows"]
-                                            if r.get("kind") == "refused"], "error": ""}
+    return {"state": got["state"], "rows": _rows(got["refused"]), "error": ""}
 
 
 # ───────────────────────────────────────────────────────────────────────────── comparing

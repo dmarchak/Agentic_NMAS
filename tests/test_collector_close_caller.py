@@ -326,7 +326,7 @@ def test_one_operation_and_the_two_scripts_reach_it():
                             isinstance(inner, ast.ImportFrom)
                             and inner.module == "modules.heal.collector_close"):
                         importers.setdefault(path, set()).add(node.name)
-    assert importers == {"modules/heal/resubscribe.py": {"close", "_close_and_wait"},
+    assert importers == {"modules/heal/resubscribe.py": {"close", "_close_and_read"},
                          "scripts/nmas-collector-close-dry-run": {"main"},
                          "scripts/nmas-collector-peers": {"main"}}, importers
     # The header's rule as the operator amended it (2026-11-16, 17215a95: "I approve a second
