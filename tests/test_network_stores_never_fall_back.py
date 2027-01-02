@@ -259,3 +259,35 @@ class TestAReadOfAnotherNetworkWritesNothingInTheActiveOne:
         assert sorted(os.listdir(legacy)) == before
         goldens._golden_record("192.0.2.11", "Default")     # the active list's own read does
         assert sorted(os.listdir(legacy)) == ["r1.cfg"]
+
+
+class TestTheStaleReadsAndTheRotationsInventoryNameTheirNetwork:
+    def test_c1140_no_network_named_is_refused_and_no_active_list_is_asked(self, two,
+                                                                          monkeypatch):
+        """C1140: `inventory.is_stale` and `stale_message`, and the rotation's inventory path
+        (`credential_rotation._csv_path_for`), fell back to the installation's active list
+        when no network was named; every caller carries its network, so none named is
+        refused, naming it, and the active list is never asked. A network named is its own."""
+        import os
+
+        from modules import config, device, inventory
+        from modules.nsot import credential_rotation as CR
+
+        def asked(*_a, **_k):
+            raise AssertionError("the installation's active list was asked")
+        monkeypatch.setattr(config, "get_current_list_name", asked)
+        monkeypatch.setattr(device, "get_current_device_list", asked)
+        for call in (lambda: inventory.is_stale("192.0.2.11", ""),
+                     lambda: inventory.is_stale("192.0.2.11", " "),
+                     lambda: inventory.stale_message("192.0.2.11", "")):
+            with pytest.raises(ValueError, match="inventory: no network named"):
+                call()
+        for name in ("", "  "):
+            with pytest.raises(ValueError, match="credential rotation: no network named"):
+                CR._csv_path_for(name)                                # noqa: SLF001
+        # A network named is its own: Branch is a local list, so nothing of it is stale, and
+        # its inventory is in its own folder.
+        assert inventory.is_stale("192.0.2.11", "Branch") is False
+        assert "192.0.2.11" in inventory.stale_message("192.0.2.11", "Branch")
+        assert CR._csv_path_for("Branch") == os.path.join(             # noqa: SLF001
+            config.get_list_data_dir("Branch"), os.path.basename(CR._csv_path_for("Default")))

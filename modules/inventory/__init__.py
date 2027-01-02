@@ -583,27 +583,34 @@ def get_stale_devices(list_name: str) -> dict:
         return {}
 
 
-def is_stale(device_ip: str, list_name: str = "") -> bool:
-    """True if *device_ip* is a stale device of a NetBox-sourced list.
+def _named(list_name: str) -> str:
+    """The network a stale-device read is about: the one its caller carried, never the
+    installation's active list (C1140: every caller carries its network). An empty name is
+    refused, naming it."""
+    if not str(list_name or "").strip():
+        raise ValueError("inventory: no network named (the list name is empty); a device is "
+                         "stale in one network, carried by its caller")
+    return list_name
+
+
+def is_stale(device_ip: str, list_name: str) -> bool:
+    """True if *device_ip* is a stale device of the NetBox-sourced list *list_name*.
 
     Amendment 4: stale devices are inert. The approval executor, the drift
     checker, and the AI device tools all refuse to act on one.
     """
+    list_name = _named(list_name)
     if not device_ip:
         return False
-    if not list_name:
-        from modules.config import get_current_list_name
-        list_name = get_current_list_name()
     if not is_netbox_sourced(list_name):
         return False
     return device_ip in get_stale_devices(list_name)
 
 
-def stale_message(device_ip: str, list_name: str = "") -> str:
-    """The refusal message shown when something tries to act on a stale device."""
-    if not list_name:
-        from modules.config import get_current_list_name
-        list_name = get_current_list_name()
+def stale_message(device_ip: str, list_name: str) -> str:
+    """The refusal message shown when something tries to act on a stale device of
+    *list_name*."""
+    list_name = _named(list_name)
     entry = get_stale_devices(list_name).get(device_ip, {})
     hostname = entry.get("hostname", device_ip)
     return (f"{hostname} ({device_ip}) is no longer in NetBox for this list, so Mercury "

@@ -1716,14 +1716,17 @@ def _revert(result, _step, session, device, username, original_line, repo,
 
 
 def _csv_path_for(list_name: str) -> str:
-    """This list's devices.csv, by name — not whichever list is active."""
+    """This list's devices.csv, by name, never whichever list is active (C1140: every caller
+    carries its network, and a rotation's inventory write lands on the one it names). An
+    empty name is refused, naming it."""
     import os
 
     from modules.config import get_list_data_dir
-    from modules.device import get_current_device_list
 
-    if not list_name:
-        return get_current_device_list()[1]
+    if not str(list_name or "").strip():
+        raise ValueError("credential rotation: no network named (the list name is empty); a "
+                         "device's login is kept in its own network's inventory, carried by "
+                         "its caller")
     return os.path.join(get_list_data_dir(list_name), "devices.csv")
 
 

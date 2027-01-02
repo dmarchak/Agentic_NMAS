@@ -7414,3 +7414,27 @@ test_redact_typed.py, test_credential_rotation.py and test_adopt_apply.py (1,474
 
 **The result: 6 mutants with the canary, all killed; one survived the first run and is killed
 by the test added for it.**
+
+## 2027-01-02: a rotation's inventory path names its network (C1140), by hand
+
+**What changed:** `credential_rotation._csv_path_for` (the inventory path `_commit`'s write,
+`preflight`, `platform_of`, `recover_staged` and `rotate_op._inventory_login` read) refuses an
+empty or blank network name, naming it, where it answered the installation's active list's
+inventory; `inventory.is_stale` and `stale_message`, which the rotation's preflight asks, take
+their network with no default and refuse one that is empty (`inventory._named`).
+
+**The method:** as above, 2027-01-02 ~00:07 UTC, each mutant alone in a scripts/nmas-control
+copy, against tests/test_network_stores_never_fall_back.py, test_netbox_inventory.py and
+test_credential_rotation.py (259 tests).
+
+| Mutant | Result | By |
+|---|---|---|
+| the fallback to the active list back (the canary: the code before) | killed (1) | no network named is refused and no active list is asked |
+| only an empty name refused, a blank one taken | killed (1) | the same, its blank case |
+| the named network's folder ignored (Default's always) | killed (1) | a network named is its own |
+| the stale reads refuse nothing | killed (1) | no network named is refused |
+| `is_stale` falls back to the active list | killed (1) | no active list is asked |
+| `stale_message` refuses nothing | killed (1) | no network named is refused |
+
+**The result: 5 mutants with the canary, all killed.** The rotation, restore, drift, inventory
+and adopt tests pass (960).
