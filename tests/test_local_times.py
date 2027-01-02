@@ -647,6 +647,10 @@ class TestTheViewersZone:
             try:
                 b.go(srv.url("/v2/settings/installation"))
                 b.wait_for("return !!(window.NMAS_V2 && window.NMAS_V2.zoneMarked)", 10)
+                # C4747: the first visit's own redraw (`firstVisitZone`, on the zone's save
+                # answering) sets `data-tz-kept` just before it redraws; set up only after it,
+                # or it redraws this test's box first (CI #3141: the mark already MST).
+                b.wait_for("return document.body.getAttribute('data-tz-kept')", 10)
                 b.js(setup)
                 b.js(swap + "swapped('UTC'); return 1;")
                 b.js(ask + "asked('page', document.querySelector('header'));"
