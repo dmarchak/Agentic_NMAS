@@ -417,9 +417,12 @@ def test_c3968_a_past_expirys_refusal_says_both_moments_in_the_viewers_zone(netw
     kept = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
     data = {"part": "mode", "heal_mode": "auto",
             "heal_mode_until": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(at))}
+    before = H.current("Default")["mode"]
     with kept_zone("Asia/Kolkata"):
         r, pv = _post(networks, base + "/preview", data)
         assert r.status_code == 409, pv
+        # Its effect: nothing was saved, the mode is as it was.
+        assert H.current("Default")["mode"] == before != "auto"
         notice = re.search(r'<div class="notice notice-danger set-result" role="alert">.*?</div>',
                            pv, re.S).group(0)
         assert "AUTO&#39;s expiry is in the future" in notice or \
