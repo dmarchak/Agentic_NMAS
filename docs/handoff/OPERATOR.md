@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c2363-check-controls
+
+- **Asked (2027-01-02 ~05:3x UTC):** C2363's presence-only list is down to 9 (and 8 undecided).
+  All 9 plant a defect and assert that a checker finds it (concepts, settings controls, the GET
+  sweep, layout), so "press the control and assert its effect" has nothing to press.
+- **Options:** (a) the inventory leaves out a test that plants a defect for a checker, and C2363
+  closes at the 8 undecided; (b) each gains a "nothing written" assert to leave the list; (c) keep them.
+- **Recommendation:** (a): it is TI item 4's population (D5), so your decision. Nothing waits on it.
+
 ### c4741-testing-phone-words
 
 - **Asked (2027-01-02 ~02:5x UTC):** board shots' phone pages now load at 390 px (C4741), but

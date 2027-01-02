@@ -1,46 +1,53 @@
-# Handoff: the register's findings worked through (2027-01-01)
+# Handoff: the register's findings worked through (2027-01-02)
 
-## The session from 2027-01-01 05:22 UTC to 09:30 UTC: read this first
+## The session from 2027-01-01 20:34 UTC to 2027-01-02 09:30 UTC: read this first
 
-- **RED CI, fix forward first:** ci/y60's run #3118 (244f1319a) failed one test, job g:
-  `tests/test_handoff_is_short.py::test_the_handoff_is_one_short_session_and_names_the_one_before`.
-  The end commit's handoff was 1533 words in two session parts. **The fix is in the working
-  tree, uncommitted:** this file, one session's part, and the older parts moved to
-  docs/handoff/2026-12-31.md (new). It could not be committed at the stop, because pre-gate
-  y61 held the test lock. Nothing red reached main: origin/main is still 662c7b4af.
-- **CRITICAL (one row, read on the host at about 08:46 UTC):** the emergency access backup is
-  out of date, since 2026-12-21 (about 10 days); 11 devices rotated since the last export. A
-  verified person's new export clears it; once the queued release is deployed its button opens
-  the export (C4736). Three warnings beside it: no stored fleet snapshot can be re-applied;
-  unclassified alerts on s1 (8) and s2 (28).
-- **The host runs 662c7b4af** (deployed 06:56 UTC, smoke OK; CI green, #3116 and #3117).
-- **Committed, not on main:** 662c7b4af..244f1319a, seven commits (C4104; C4735 and C4736
-  from the operator's walk with their forward fix; C1521's measurement; C4737's Configuration
-  tab rename; C4739's proposed-intent fix and `nmas-config-read --working`; the register
-  commit), whose pre-gate y60 passed; then f4b1b2468 C1612 (Add device's review takes the
-  uplink from stored LLDP) and 8b2ad8e55 C4738 (one line a recent change, its reason on hover),
-  whose pre-gate y61 started at 09:07 UTC (log /tmp/claude-1000/s/453540929607/pregate_y61.log).
-- **Resume in this order (after 10:30 UTC):**
-  1. Read y61's verdict. Commit the handoff fix on 8b2ad8e55 (docs only; the stage guard
-     lists docs/handoff/2026-12-31.md as new). Run tests/test_handoff_is_short.py first.
-  2. Pre-gate the fix commit's range from 8b2ad8e55 (a docs-only commit runs the doc set
-     alone), push the head to a ci/ branch, and on green check `git merge-base
-     --is-ancestor origin/main <head>` and push the head to main.
-  3. Before deploying, read the host's plan runs (scratchpad host_plan_runs.py); hold if any
-     ran in the last 30 minutes. At 08:00 UTC none had (the newest was 2026-12-01). Deploy
-     the head that CI passed.
-  4. After the deploy, stage C1521 step E: s1 Gi1/1's `hold_queue` 256 out taken out of intent
-     plus the deploy's `remove` id 12d3b7770274 (scratchpad c1521e_rm.json; the running release
-     refused that id, since it does not offer hold-queue as removable yet). Add it to the
-     staged-confirms file as batch 6 and say it in chat.
-- **The operator's confirms, staged:** ~/Documents/nmas-reports/staged-confirms-20270101T0629Z.md
-  (batches 1 to 5, each previewed on the host, every step ok). None pressed when read at 08:00
-  UTC.
-- **The operator's walk (2027-01-01):** points 1 to 3 done (C4737, C4736, C4735); point 4 kept
-  as the pattern; point 5 (C4738) half done: the change lines are one line now, and the how
-  links: the operator answered "One per card" (07:36 UTC, relayed at 09:28); the CLAUDE.md
-  lines in docs/handoff/OPERATOR.md c4738-how-links were approved at 10:00 UTC ("Yes, approve
-  it"); the edit and the build follow the deploy.
-- **Register:** 798 open (A 5, B 158, UNKNOWN 81, C 554) at 8b2ad8e55.
+- **CRITICAL (one row, read on the host at about 02:40 UTC):** the emergency access backup is
+  out of date since 2026-12-21 (11 devices rotated since the last export). A verified person's
+  new export on Credentials clears it. Two warnings beside it: recurring unclassified alerts on
+  s1 (6 in 24 h) and s2 (31 in 24 h); each clears when a person presses Known noise… (C534).
+- **The host runs 77bbf8963** (deployed 07:02 UTC, smoke OK, 0 tracebacks; heal Default dry
+  run, SDN lab off; main's CI #3138 and #3139 green). **Main is 77bbf8963.**
+- **Committed and on main this session, in order** (each pre-gated, CI green):
+  - cff12ae91 C4730: the intent departs walk deletes the s4 uplink's description.
+  - 8e52fbc67 C4741: `tests/browser.Browser(viewport=)`, so a phone's board shot loads at the
+    phone's width (WebDriver BiDi).
+  - 0ad265b85 C4744: two board-shot walks that failed whatever the viewport pass again.
+  - 794138641 C4743: the phone-width browser tests load the page at the phone's width.
+  - e690511bb C2076: no masking rule from before C745 crosses a line (the secrets tier, hand
+    check logged in docs/TIER_HAND_CHECK.md).
+  - cb9c9c9af C4745: a ProCurve account line keeps its account keyword when masked (hand check
+    logged).
+  - 77bbf8963 C337: a seed that does not commit keeps none of the secrets it stored (hand check
+    logged).
+- **Committed, NOT on main yet** (pre-gate y85 over 77bbf8963..the register commit, then
+  `ci/y85`; read the pre-gate's result and the CI run first):
+  - 3d1424f07 C2615: importing the device chain opens no application key (hand check logged).
+    Its own CI run, #3140 on ci/y83, failed one test: the store test's probe assumed the import
+    loaded the key, and held only when an earlier test had already used it.
+  - a872c967a C2615: importing config reads no bind setting (FLASK_HOST and FLASK_PORT read on
+    first use).
+  - 67d7d6183 C2615: the forward fix for #3140 (the probe loads the key by its first encrypt;
+    the old probe, run alone, fails as CI did).
+  - The session-end register commit: this file, docs/handoff/2027-01-01.md (the session
+    before, moved), OPERATOR.md's new entry, C3968 closed, C4746 registered and closed, C2363
+    narrowed.
+- **CI:** main's #3137 on cb9c9c9af failed one browser start (geckodriver never answered its
+  port) and passed on a re-run; closed as C4746 (two in about 196 runs, with C4663; a third
+  adds a retry of the start).
+- **Waiting on the operator** (docs/handoff/OPERATOR.md): `c2363-check-controls` (new: whether
+  the 9 check-control tests leave C2363's presence-only population; recommended yes);
+  `c4741-testing-phone-words` (TESTING.md's phone-shot rule sentence, a protected section); the
+  staged confirms, batches 1 to 6 (~/Documents/nmas-reports/staged-confirms-20270101T0629Z.md),
+  none pressed.
+- **Register:** 778 open (A 5, B 158, UNKNOWN 81, C 534).
+- **Resume in this order (after 10:30 UTC):** (1) `ci/y85`'s CI: green, fast-forward main to
+  its tip (`git merge-base --is-ancestor origin/main <tip>` first) and deploy it; red, fix
+  forward before anything else. If pre-gate y85 did not finish, run it again over
+  77bbf8963..the tip. (2) Keep closing what needs nothing from the operator: C2615's last part
+  (config's import still creates and chmods DATA_DIR and LISTS_DIR) and C337's last item (the
+  seed screen's one-device form, a board first) are the open halves of this session's work.
+- Stray folders: older /tmp and /var/tmp `nmas-pregate-*` folders were left by earlier runs;
+  none was removed by name.
 
-The sessions before this one: docs/handoff/2026-12-31.md.
+The sessions before this one: docs/handoff/2027-01-01.md.
