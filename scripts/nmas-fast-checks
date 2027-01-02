@@ -97,6 +97,9 @@ SCANS = (
     # C4719: and at C1329's History commit (01ceee61), CI's red: new words naming a host
     # script the action registry did not declare (its scan reads every module).
     "tests/test_action_registry.py",
+    # C4750: and at C4725's heartbeat-plan commit (f864cc54), CI's red: a reader's new words
+    # naming a register code (its scan reads every reader and job-health check).
+    "tests/test_codes_drawn.py",
 )
 
 #: The operator's local files the publication scan reads (gitignored by design): copied from

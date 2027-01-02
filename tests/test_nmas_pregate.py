@@ -286,6 +286,13 @@ class TestTheSelection:
         assert "tests/test_action_registry.py" in _tool().CONVENTIONS
         assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_action_registry.py"))
 
+    def test_c4750_the_convention_set_holds_the_codes_drawn_scan(self):
+        """The scan of every reader's and job-health check's words for register codes refused
+        in CI what the pre-gate passed (C4750, CI #3146 on f864cc54: the heartbeat-plan
+        reader's interval basis named C4725); every change now runs it."""
+        assert "tests/test_codes_drawn.py" in _tool().CONVENTIONS
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_codes_drawn.py"))
+
     def test_c4720_every_run_reads_ci_s_zone_as_the_host_s(self, monkeypatch):
         """CI's runner reads UTC as the host's zone and the laptop America/Denver, so a page
         drawn in the host's zone passed here and drew "13:05 UTC" on CI (C4720, CI #3090 on

@@ -101,7 +101,7 @@ READER = reader_job.register(reader_job.Reader(
                     "twice (2026-12-17); commits of intent, the inventory and settings wake it; "
                     "fifteen minutes bounds an install made on the host, the installed rules "
                     "compared at each read, and Loki asked again only when the measurement's "
-                    "inputs move or every 4 hours (C4725)"),
+                    "inputs move or every 4 hours (measured 2026-12-31)"),
     read=read,
     invalidates=("heartbeat_plan",),
     remedy="Read the error above: it names what Loki, Prometheus or NetBox answered",
