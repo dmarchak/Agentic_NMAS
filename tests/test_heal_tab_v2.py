@@ -401,6 +401,34 @@ def test_auto_on_a_lab_network_takes_the_expiry_as_people_write_it(networks):
     assert "at most 7 days" in far
 
 
+
+def test_c3968_a_past_expirys_refusal_says_both_moments_in_the_viewers_zone(networks):
+    """C3968 (the heal agent's D5): Auto's expiry in the past is refused in the preview naming
+    both moments, the expiry asked and now; they were drawn as stored instants
+    ("2027-01-01T10:00:00Z (now 2027-01-02T01:30:00Z)"). The refusal is drawn through `times`
+    now, each moment in the viewer's zone with its UTC on the hover, as the preview's other
+    words are (C3158)."""
+    from tests.test_local_times import kept_zone
+
+    _mark_lab()
+    base = BASE.format(n="Default")
+    at = time.time() - 3 * 3600
+    at -= at % 60
+    kept = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
+    data = {"part": "mode", "heal_mode": "auto",
+            "heal_mode_until": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(at))}
+    with kept_zone("Asia/Kolkata"):
+        r, pv = _post(networks, base + "/preview", data)
+        assert r.status_code == 409, pv
+        notice = re.search(r'<div class="notice notice-danger set-result" role="alert">.*?</div>',
+                           pv, re.S).group(0)
+        assert "AUTO&#39;s expiry is in the future" in notice or \
+            "AUTO's expiry is in the future" in notice, notice
+        assert f'<time class="clock" datetime="{kept}"' in notice, notice
+        assert notice.count('<time class="clock"') == 2, notice
+        assert not RAW_INSTANT.search(_words(notice)), _words(notice)
+
+
 RAW_INSTANT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 

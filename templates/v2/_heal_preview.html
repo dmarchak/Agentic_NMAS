@@ -12,7 +12,7 @@
     confirm sends exactly the time previewed (C3158). -#}
 {%- if until %}{{ until_utc(until.at, oob=True) }}{% if until.quick %}<span hidden data-quick-for="heal-until-local" data-quick-time="{{ until.value }}"></span>{% endif %}{% endif %}
 {%- if refused %}
-<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not previewed:</strong> {{ refused }}. Nothing was saved.</p></div>
+<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not previewed:</strong> {{ refused | times }}. Nothing was saved.</p></div>
 {%- else %}
 <h3 class="heal-h3">What this changes</h3>
 <div class="table-wrap"><table class="table heal-table heal-changes">
